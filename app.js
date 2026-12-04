@@ -212,7 +212,7 @@ function seedRows() {
 
   // money
   const F = o => Object.entries(o).map(([k, v]) => ({ k, v }));
-  const ent = (a, list) => list.forEach(([t, type, amount, day, category, note]) => mk('entry', t, { type, amount, date: typeof day === 'number' ? d(day) : day, category, note: note || '' }, a));
+  const ent = (a, list) => list.forEach(([t, type, amount, day, category, note]) => mk('entry', t, { type, amount, date: typeof day === 'number' ? d(day) : day, category, notes: note || '' }, a));
   let a = mk('asset', 'Airbnb · Home, Seminole', { group: 'property', type: 'airbnb', subtitle: 'Short-term rental', fields: F({ 'Estimated value': '', 'Mortgage balance': '', 'Nightly rate': '$189', 'Cleaner': 'TBD', 'Pool service': 'TBD', 'LLC': 'Not formed yet' }) });
   const m0 = TODAY.slice(0, 8);
   ent(a, [
@@ -285,6 +285,9 @@ function board(screen, blocks) {
 function rowWrap(it, inner, { grip = false, cls = '' } = {}) {
   return `<div class="rowwrap" data-id="${it.id}"><div class="acts"><button class="e" data-act="edit" data-id="${it.id}">Edit</button><button class="d" data-act="del" data-id="${it.id}">Delete</button></div><div class="row ${cls}" data-act="edit" data-id="${it.id}">${grip ? `<span class="grip" aria-label="Drag to reorder">${ic('grip', 18, 2)}</span>` : ''}${inner}</div></div>`;
 }
+const lateDot = (d, done) => d && d < TODAY && !done ? '<span class="late" title="Overdue"></span>' : '';
+const tiOnly = (t, extra = '') => `<div class="main one"><span class="ti">${extra}${esc(t)}</span></div>`;
+const shortD = s => { const d = parseD(s); return d ? `${MON[d.getMonth()]} ${d.getDate()}` : ''; };
 const checkBtn = it => `<button class="check ${it.done ? 'on' : ''}" data-act="toggle" data-id="${it.id}" aria-label="${it.done ? 'Mark not done' : 'Mark done'}">${it.done ? ic('check', 16, 3) : ''}</button>`;
 const addRow = (label, act, attrs = '') => `<button class="addrow" data-act="${act}" ${attrs}>${ic('plus', 16, 2.2)}${esc(label)}</button>`;
 
@@ -305,7 +308,7 @@ function viewHome() {
   const rem = byKind('reminder').filter(r => r.data.date && daysUntil(r.data.date) >= -7).sort((a, b) => a.data.date < b.data.date ? -1 : 1).slice(0, 3);
   const upNext = open.slice(0, 5).map(({ t, p }) => {
     const late = t.data.due && t.data.due < TODAY;
-    return rowWrap(t, `${checkBtn(t)}<div class="main"><span class="ti">${esc(t.title)}</span><span class="sub">${esc(p.title)}${t.data.due ? ` · <span class="${late ? 'bad' : ''}">${late ? 'Overdue' : 'Due ' + fmtD(t.data.due)}</span>` : ''}</span></div><span class="who ${esc(t.data.who)}">${esc(t.data.who || 'Both')}</span>`);
+    return rowWrap(t, `${checkBtn(t)}${tiOnly(t.title, lateDot(t.data.due, t.done))}<span class="who ${esc(t.data.who)}">${esc(t.data.who || 'Both')}</span>`);
   }).join('');
   const renos = byKind('reno');
   const air = byKind('asset').find(a => a.data.type === 'airbnb');
@@ -320,7 +323,7 @@ function viewHome() {
       ${roadStrip(tl)}
       <button class="link" data-act="settings" style="text-align:left">Target launch: <b style="color:var(--text)">${esc(s.launchLabel || 'Not set')}</b> <span class="dim">· flexible</span></button>
     </div>`, true],
-    ['upnext', secH('Up next', '<button class="link" data-act="tab" data-v="tasks">See all</button>') + `<div class="card flush list">${upNext || '<div class="empty">Nothing open. Nice work.</div>'}${rem.map(r => rowWrap(r, `<span class="bubble">${ic('bell', 16)}</span><div class="main"><span class="ti">${esc(r.title)}</span><span class="sub">Reminder · ${fmtD(r.data.date)}</span></div>`)).join('')}</div>`],
+    ['upnext', secH('Up next', '<button class="link" data-act="tab" data-v="tasks">See all</button>') + `<div class="card flush list">${upNext || '<div class="empty">Nothing open. Nice work.</div>'}${rem.map(r => rowWrap(r, `<span class="bubble">${ic('bell', 16)}</span>${tiOnly(r.title)}<span class="meta">${shortD(r.data.date)}</span>`)).join('')}</div>`],
     ['glance', secH('At a glance') + `<div class="grid2">
         <button class="stat" data-act="settings"><span class="l">Truck lease ends</span><span class="v">${s.truckLeaseEnd ? fmtMY(s.truckLeaseEnd) : 'Set date'}</span><span class="l">${s.truckLeaseEnd ? daysUntil(s.truckLeaseEnd) + ' days' : ''}</span></button>
         <button class="stat" data-act="tab" data-v="money"><span class="l">Startup spent</span><span class="v">${kmoney(startup)}</span><span class="l">of ${kmoney(num(s.startupBudget))} budget</span></button>
@@ -348,7 +351,7 @@ function viewTasks() {
         <span class="muted small">${done} / ${ts.length}</span>
         ${em ? `<button class="btn sm danger" data-act="del" data-id="${p.id}">Delete</button>` : ''}<span class="tgrip pgrip" aria-label="Drag to move this phase">${ic('grip', 18, 2)}</span>
       </div>
-      <div class="list tasklist" data-sort="task" data-parent="${p.id}">${ts.filter(show).map(t => rowWrap(t, `${checkBtn(t)}<div class="main"><span class="ti">${esc(t.title)}</span>${t.data.due || t.data.notes ? `<span class="sub">${[t.data.due ? ((t.data.due < TODAY && !t.done) ? '<span class="bad">Overdue · ' + fmtD(t.data.due) + '</span>' : 'Due ' + fmtD(t.data.due)) : '', esc(t.data.notes || '')].filter(Boolean).join(' · ')}</span>` : ''}</div><span class="who ${esc(t.data.who)}">${esc(t.data.who || 'Both')}</span>`, { grip: true, cls: t.done ? 'done' : '' })).join('')}</div>
+      <div class="list tasklist" data-sort="task" data-parent="${p.id}">${ts.filter(show).map(t => rowWrap(t, `${checkBtn(t)}${tiOnly(t.title, lateDot(t.data.due, t.done))}<span class="who ${esc(t.data.who)}">${esc(t.data.who || 'Both')}</span>`, { grip: true, cls: t.done ? 'done' : '' })).join('')}</div>
       ${addRow('Add a task to ' + p.title, 'new', `data-kind="task" data-parent="${p.id}"`)}
     </div>`;
   }).join('');
@@ -417,7 +420,7 @@ function viewAsset() {
       <div class="grid3"><div class="stat"><span class="l">Income</span><span class="v ok">${kmoney(s.inc)}</span></div><div class="stat"><span class="l">Expenses</span><span class="v">${kmoney(s.out)}</span></div><div class="stat"><span class="l">Profit</span><span class="v ${s.net >= 0 ? 'ok' : 'bad'}">${kmoney(s.net)}</span></div></div>`],
     ['split', catList.length ? secH('Where the money went') + `<div class="card" style="display:flex;flex-direction:column;gap:10px"><div class="catbar">${catList.map(([c, v], i) => `<i style="width:${v / s.out * 100}%;background:${CATCOL[i % CATCOL.length]}"></i>`).join('')}</div><div class="legend">${catList.map(([c, v], i) => `<span><i style="background:${CATCOL[i % CATCOL.length]}"></i>${esc(c)} ${Math.round(v / s.out * 100)}%</span>`).join('')}</div></div>` : ''],
     ['entries', secH('Entries') + `<div class="chips">${['All', ...allCats].map(c => `<button class="chip ${S.cat === c ? 'on' : ''}" data-act="cat" data-v="${esc(c)}">${esc(c)}</button>`).join('')}</div>
-      <div class="card flush list">${list.map(e => rowWrap(e, `<div class="main"><span class="ti">${esc(e.title)}</span><span class="sub">${fmtD(e.data.date)} · ${e.data.type === 'income' ? 'Income' : esc(e.data.category || 'Other')}${e.data.note ? ' · ' + esc(e.data.note) : ''}</span></div><span class="amt ${e.data.type === 'income' ? 'ok' : ''}">${e.data.type === 'income' ? '+' : '−'}${money(num(e.data.amount))}</span>`)).join('') || '<div class="empty">No entries in this period.</div>'}${addRow('Add income or expense', 'new', `data-kind="entry" data-parent="${a.id}"`)}</div>`, true],
+      <div class="card flush list">${list.map(e => rowWrap(e, `${tiOnly(e.title)}<span class="meta">${shortD(e.data.date)}</span><span class="amt ${e.data.type === 'income' ? 'ok' : ''}">${e.data.type === 'income' ? '+' : '−'}${money(num(e.data.amount))}</span>`)).join('') || '<div class="empty">No entries in this period.</div>'}${addRow('Add income or expense', 'new', `data-kind="entry" data-parent="${a.id}"`)}</div>`, true],
   ]);
 }
 
@@ -447,11 +450,11 @@ function viewRig() {
     ['solar', secH('Solar and boondocking', `<span class="small dim">${steps.filter(x => x.done).length} of ${steps.length} steps</span>`) + `<div class="card" style="display:flex;flex-direction:column;gap:12px">
       <div class="grid3"><div class="stat"><span class="l">Panels</span><span class="v">${sc.W} W</span></div><div class="stat"><span class="l">Battery</span><span class="v">${sc.Ah} Ah</span></div><div class="stat"><span class="l">Daily use</span><span class="v">${sc.use.toFixed(1)} kWh</span></div></div>
       <span class="small muted">Panels make about ${sc.make.toFixed(1)} kWh on a ${s.sunHours || 4.5}-sun-hour day. ${sc.days === Infinity ? '<b class="ok">Solar covers your daily use: you can stay off-grid as long as the sun shines.</b>' : `With no shore power you can stay off-grid about <b class="amber">${sc.days.toFixed(1)} days</b> before the batteries run down.`}</span></div>`],
-    ['parts', secH('Solar parts', '<span class="small dim">checked = bought</span>') + `<div class="card flush">${list(byKind('solar'), p => `${checkBtn(p)}<div class="main"><span class="ti">${esc(p.title)}</span><span class="sub">${num(p.data.qty) > 1 ? p.data.qty + ' × ' : ''}${p.data.watts ? p.data.watts + ' W' : ''}${p.data.ah ? p.data.ah + ' Ah' : ''}</span></div><span class="amt">${money(num(p.data.cost))}</span>`, 'solar')}${addRow('Add a part', 'new', 'data-kind="solar"')}</div>`],
-    ['loads', secH('What we run each day') + `<div class="card flush">${list(byKind('load'), l => `<div class="main"><span class="ti">${esc(l.title)}</span><span class="sub">${l.data.watts} W × ${l.data.hours} h</span></div><span class="amt">${(num(l.data.watts) * num(l.data.hours) / 1000).toFixed(2)} kWh</span>`, 'load')}${addRow('Add a device', 'new', 'data-kind="load"')}</div>`],
-    ['steps', secH('DIY install steps') + `<div class="card flush">${list(steps, x => `${checkBtn(x)}<div class="main"><span class="ti">${esc(x.title)}</span></div>`, 'solarstep')}${addRow('Add a step', 'new', 'data-kind="solarstep"')}</div>`],
-    ['reno', secH('Renovation', `<span class="small dim">${renos.filter(r => r.done).length}/${renos.length} · ${kmoney(renoSpent)} of ${kmoney(renoBud)}</span>`) + `<div class="card flush">${list(renos, r => `${checkBtn(r)}<div class="main"><span class="ti">${esc(r.title)}</span><span class="sub">${esc(r.data.status || 'Next')}${num(r.data.spent) ? ' · ' + money(num(r.data.spent)) + ' spent' : ''}${num(r.data.budget) ? ' · budget ' + money(num(r.data.budget)) : ''}</span></div>${r.data.status === 'In progress' ? '<span class="pill no">In progress</span>' : ''}`, 'reno')}${addRow('Add a reno project', 'new', 'data-kind="reno"')}</div>`],
-    ['maint', secH('Maintenance') + `<div class="card flush">${list(maint, m => { const dd = m.data.due ? daysUntil(m.data.due) : null; return `${checkBtn(m)}<div class="main"><span class="ti">${esc(m.title)}</span><span class="sub">${m.data.due ? (dd < 0 ? '<span class="bad">Overdue</span>' : 'Due ' + fmtD(m.data.due)) : ''}${m.data.notes ? ' · ' + esc(m.data.notes) : ''}</span></div>`; }, 'maint')}${addRow('Add maintenance', 'new', 'data-kind="maint"')}</div>`],
+    ['parts', secH('Solar parts', '<span class="small dim">checked = bought</span>') + `<div class="card flush">${list(byKind('solar'), p => `${checkBtn(p)}${tiOnly(p.title)}<span class="amt">${money(num(p.data.cost))}</span>`, 'solar')}${addRow('Add a part', 'new', 'data-kind="solar"')}</div>`],
+    ['loads', secH('What we run each day') + `<div class="card flush">${list(byKind('load'), l => `${tiOnly(l.title)}<span class="amt">${(num(l.data.watts) * num(l.data.hours) / 1000).toFixed(2)} kWh</span>`, 'load')}${addRow('Add a device', 'new', 'data-kind="load"')}</div>`],
+    ['steps', secH('DIY install steps') + `<div class="card flush">${list(steps, x => `${checkBtn(x)}${tiOnly(x.title)}`, 'solarstep')}${addRow('Add a step', 'new', 'data-kind="solarstep"')}</div>`],
+    ['reno', secH('Renovation', `<span class="small dim">${renos.filter(r => r.done).length}/${renos.length} · ${kmoney(renoSpent)} of ${kmoney(renoBud)}</span>`) + `<div class="card flush">${list(renos, r => `${checkBtn(r)}${tiOnly(r.title)}${r.data.status === 'In progress' ? '<span class="pill no">In progress</span>' : ''}`, 'reno')}${addRow('Add a reno project', 'new', 'data-kind="reno"')}</div>`],
+    ['maint', secH('Maintenance') + `<div class="card flush">${list(maint, m => { return `${checkBtn(m)}${tiOnly(m.title, lateDot(m.data.due, m.done))}<span class="meta ${m.data.due && m.data.due < TODAY && !m.done ? 'bad' : ''}">${shortD(m.data.due)}</span>`; }, 'maint')}${addRow('Add maintenance', 'new', 'data-kind="maint"')}</div>`],
   ])}`;
 }
 
@@ -503,20 +506,51 @@ function viewJoin() {
   </form><button class="link" data-act="signout">Use a different account</button></div>`;
 }
 
+
+// ---------- details card: tap a row to see everything about it, with notes you can edit ----------
+function fmtVal(it, f) {
+  const [path, label, type, opts] = f; const v = getPath(it, path);
+  if (path === 'parent_id') { const p = get(v); return p ? p.title : ''; }
+  if (type === 'toggle') return v ? 'Yes' : 'No';
+  if (type === 'date') return v ? fmtD(v) + (/due/i.test(label) && v < TODAY && !it.done ? ' (overdue)' : '') : '';
+  if (type === 'chips' || type === 'select') { const o = (typeof opts === 'function' ? opts() : opts) || []; const m = o.map(x => Array.isArray(x) ? x : [x, x]).find(x => String(x[0]) === String(v)); return m ? m[1] : (v ?? ''); }
+  if (type === 'number' && /\$/.test(label)) return v === '' || v == null ? '' : money(num(v));
+  if (type === 'number' && it.kind === 'load' && /watts/i.test(label) && v !== '') return v + ' W';
+  if (type === 'number' && it.kind === 'load' && /hours/i.test(label) && v !== '') return v + ' h';
+  return v ?? '';
+}
+const DONE_KINDS = { task: ['Mark done', 'Done'], reno: ['Mark done', 'Done'], solar: ['Mark bought', 'Bought'], solarstep: ['Mark done', 'Done'], maint: ['Mark done', 'Done'] };
+function openDetail(it) {
+  const F = FORMS[it.kind]; if (!F) return openForm(it.kind, it);
+  const rows = F.f.filter(f => f[0] !== 'title' && f[0] !== 'done' && !/^data\.notes?$/.test(f[0])).map(f => [f[1].replace(/ \(.*?\)$/, '').replace(/\?$/, ''), fmtVal(it, f)]).filter(x => x[1] !== '' && x[1] != null);
+  if (it.kind === 'load') rows.push(['Per day', (num(it.data.watts) * num(it.data.hours) / 1000).toFixed(2) + ' kWh']);
+  const notes = it.data.notes ?? it.data.note ?? '';
+  const dn = DONE_KINDS[it.kind];
+  const s = $('sheet'); s.hidden = false; SHEET = { detail: it.id };
+  s.innerHTML = `<div class="scrim" data-act="closesheet"><div class="sheet" role="dialog" aria-label="${esc(it.title)}">
+    <div class="hd"><button type="button" class="link" data-act="closesheet">Close</button><h2 style="font-size:15px;font-family:var(--sans);font-weight:600;color:var(--muted)">${esc(F.name)}</h2><button class="link" data-act="editform" data-id="${it.id}">Edit</button></div>
+    <h3 class="dtitle ${it.done ? 'isdone' : ''}">${esc(it.title)}</h3>
+    ${dn ? `<button class="btn ${it.done ? '' : 'acc'}" data-act="toggle" data-id="${it.id}">${it.done ? ic('check', 16, 3) + dn[1] + ' · tap to undo' : dn[0]}</button>` : ''}
+    ${rows.length ? `<div class="card flush dl">${rows.map(([k, v]) => `<div class="dr"><span class="dk">${esc(k)}</span><span class="dv">${esc(v)}</span></div>`).join('')}</div>` : ''}
+    <div class="fld"><label for="dnotes">Notes</label><textarea class="in" id="dnotes" data-notes="${it.id}" placeholder="Add details, links, phone numbers, quotes...">${esc(notes)}</textarea><span class="small dim" id="dsaved">Saves as you type.</span></div>
+    <button class="btn danger" data-act="del" data-id="${it.id}">Delete</button>
+  </div></div>`;
+}
+
 // ---------- forms ----------
 const WHO = ['Tyler', 'Taylor', 'Both'];
 function phaseOpts() { return phasesOf(1).map(p => [p.id, p.title]); }
 const FORMS = {
   task: { name: 'Task', f: [['title', 'What needs doing?', 'text'], ['parent_id', 'Phase', 'select', phaseOpts], ['data.who', 'Who', 'chips', WHO], ['data.due', 'Due', 'date'], ['data.notes', 'Notes (optional)', 'textarea']] },
   phase: { name: 'Phase', f: [['title', 'Phase name', 'text']] },
-  entry: { name: 'Income or expense', f: [['data.type', 'Type', 'chips', [['expense', 'Expense'], ['income', 'Income']]], ['title', 'Description', 'text'], ['data.amount', 'Amount ($)', 'number'], ['parent_id', 'Which asset', 'select', () => byKind('asset').map(a => [a.id, a.title])], ['data.category', 'Category', 'cat'], ['data.date', 'Date', 'date'], ['data.note', 'Note (optional)', 'text']] },
+  entry: { name: 'Income or expense', f: [['data.type', 'Type', 'chips', [['expense', 'Expense'], ['income', 'Income']]], ['title', 'Description', 'text'], ['data.amount', 'Amount ($)', 'number'], ['parent_id', 'Which asset', 'select', () => byKind('asset').map(a => [a.id, a.title])], ['data.category', 'Category', 'cat'], ['data.date', 'Date', 'date'], ['data.notes', 'Notes', 'textarea']] },
   asset: { name: 'Asset', f: [['title', 'Name', 'text'], ['data.subtitle', 'Short description', 'text'], ['data.group', 'Section', 'select', () => [['property', 'Properties'], ['move', 'The move'], ['other', 'Other assets']]], ['data.type', 'Kind', 'select', () => [['airbnb', 'Airbnb'], ['rental', 'Long-term rental'], ['rv', '5th wheel'], ['truck', 'Truck'], ['boat', 'Boat'], ['other', 'Other']]]] },
   reno: { name: 'Reno project', f: [['title', 'Project', 'text'], ['data.status', 'Status', 'chips', ['Next', 'In progress', 'Done']], ['data.budget', 'Budget ($)', 'number'], ['data.spent', 'Spent so far ($)', 'number'], ['data.notes', 'Notes', 'textarea']] },
-  reminder: { name: 'Reminder', f: [['title', 'Remind us to...', 'text'], ['data.date', 'Date', 'date'], ['data.who', 'Who', 'chips', WHO]] },
-  solar: { name: 'Solar part', f: [['title', 'Part', 'text'], ['data.qty', 'How many', 'number'], ['data.watts', 'Watts each (panels)', 'number'], ['data.ah', 'Amp-hours each (batteries)', 'number'], ['data.cost', 'Total cost ($)', 'number'], ['done', 'Bought', 'toggle']] },
-  load: { name: 'Device', f: [['title', 'Device', 'text'], ['data.watts', 'Watts', 'number'], ['data.hours', 'Hours per day', 'number']] },
-  solarstep: { name: 'Install step', f: [['title', 'Step', 'text'], ['done', 'Done', 'toggle']] },
-  maint: { name: 'Maintenance', f: [['title', 'What', 'text'], ['data.due', 'Due', 'date'], ['data.notes', 'Notes', 'text']] },
+  reminder: { name: 'Reminder', f: [['title', 'Remind us to...', 'text'], ['data.date', 'Date', 'date'], ['data.who', 'Who', 'chips', WHO], ['data.notes', 'Notes', 'textarea']] },
+  solar: { name: 'Solar part', f: [['title', 'Part', 'text'], ['data.qty', 'How many', 'number'], ['data.watts', 'Watts each (panels)', 'number'], ['data.ah', 'Amp-hours each (batteries)', 'number'], ['data.cost', 'Total cost ($)', 'number'], ['done', 'Bought', 'toggle'], ['data.notes', 'Notes', 'textarea']] },
+  load: { name: 'Device', f: [['title', 'Device', 'text'], ['data.watts', 'Watts', 'number'], ['data.hours', 'Hours per day', 'number'], ['data.notes', 'Notes', 'textarea']] },
+  solarstep: { name: 'Install step', f: [['title', 'Step', 'text'], ['done', 'Done', 'toggle'], ['data.notes', 'Notes', 'textarea']] },
+  maint: { name: 'Maintenance', f: [['title', 'What', 'text'], ['data.due', 'Due', 'date'], ['data.notes', 'Notes', 'textarea']] },
 };
 const ADDABLE = [['task', 'Task', 'tasks'], ['entry', 'Expense', 'dollar'], ['reno', 'Reno project', 'wrench'], ['reminder', 'Reminder', 'bell'], ['phase', 'Phase', 'flag'], ['asset', 'Asset', 'layers'], ['solar', 'Solar part', 'sun'], ['load', 'Device', 'bolt'], ['maint', 'Maintenance', 'rig']];
 
@@ -531,6 +565,7 @@ function openPicker() {
 }
 function openForm(kind, item, ctx = {}) {
   const F = FORMS[kind]; if (!F) return;
+  if (item && item.data && item.data.notes == null && item.data.note) item.data.notes = item.data.note;
   const it = item || { kind, title: '', data: {}, done: false, parent_id: ctx.parent || null };
   if (!item) { // sensible defaults
     if (kind === 'task') { it.data.who = 'Both'; it.parent_id = ctx.parent || (phasesOf(1)[0] || byKind('phase')[0] || {}).id; }
@@ -620,8 +655,9 @@ document.addEventListener('click', e => {
     case 'who': S.who = d.v; render(); break;
     case 'hidedone': S.hideDone = !S.hideDone; render(); break;
     case 'editmode': S.editMode = !S.editMode; render(); break;
-    case 'toggle': { e.stopPropagation(); const it = get(d.id); const patch = { done: !it.done }; if (it.kind === 'reno') patch.data = { status: !it.done ? 'Done' : 'Next' }; upd(d.id, patch); break; }
-    case 'edit': { if (e.target.closest('.check,.grip,a,.btn.sm,.pill')) return; const it = get(d.id); if (it) { closeSwipes(); openForm(it.kind, it); } break; }
+    case 'toggle': { e.stopPropagation(); const it = get(d.id); const patch = { done: !it.done }; if (it.kind === 'reno') patch.data = { status: !it.done ? 'Done' : 'Next' }; upd(d.id, patch); if (SHEET && SHEET.detail === d.id) openDetail(get(d.id)); break; }
+    case 'edit': { if (e.target.closest('.check,.grip,a,.btn.sm,.pill')) return; const it = get(d.id); if (it) { closeSwipes(); if (t.classList.contains('row') && FORMS[it.kind] && it.kind !== 'phase') openDetail(it); else openForm(it.kind, it); } break; }
+    case 'editform': { const it = get(d.id); if (it) openForm(it.kind, it); break; }
     case 'del': { const it = get(d.id); if (!it) return; closeSheet(); closeSwipes(); const n = descendants(d.id).length; if (n && !confirmDelete(it, n)) return; del(d.id, (FORMS[it.kind] || {}).name); break; }
     case 'new': closeSheet(); openForm(d.kind, null, { parent: d.parent, tl: d.tl }); break;
     case 'asset': S.view = { t: 'asset', id: d.id }; S.cat = 'All'; S.seg = 'ledger'; render(); $('app').scrollTop = 0; break;
@@ -674,6 +710,7 @@ document.addEventListener('submit', async e => {
   }
 });
 document.addEventListener('input', e => {
+  if (e.target.matches('[data-notes]')) { const id = e.target.dataset.notes, v = e.target.value; const lbl = $('dsaved'); if (lbl) lbl.textContent = 'Saving...'; clearTimeout(e.target._t); e.target._t = setTimeout(() => { upd(id, { data: { notes: v } }); const l2 = $('dsaved'); if (l2) l2.textContent = 'Saved.'; }, 600); return; }
   if (e.target.matches('[data-place]')) { if (SHEET) SHEET.place = null; const n = $('placenote'); if (n) n.textContent = 'Pick a result to pin it on the map.'; clearTimeout(geoT); const q = e.target.value.trim(); geoT = setTimeout(() => geocode(q), 600); }
   if (e.target.matches('[data-set]')) {
     const k = e.target.dataset.set; const v = e.target.type === 'number' ? (e.target.value === '' ? '' : +e.target.value) : e.target.value;
