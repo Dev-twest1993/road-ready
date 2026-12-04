@@ -311,8 +311,8 @@ function tlStats(tl) { const ph = phasesOf(tl); const ts = ph.flatMap(p => kids(
 
 function roadStrip(tl, startLabel, endLabel) {
   const { ph, pct } = tlStats(tl); const n = ph.length;
-  const pts = ph.map((p, i) => { const ts = kids(p.id, 'task'); const on = ts.length && ts.every(t => t.done); const x = n > 1 ? (i / (n - 1)) * 100 : 50; return `<span class="ms ${on ? 'on' : ''}" style="left:${x}%"></span><span class="ml" style="left:${x}%">${esc(p.title)}</span>`; }).join('');
-  return `<div class="road" aria-label="${pct}% of the way"><div class="ln"></div><div class="done" style="width:${pct}%"></div>${pts}<span class="rv" style="left:${pct}%">${RVSVG}</span></div>`;
+  const pts = ph.map((p, i) => { const ts = kids(p.id, 'task'); const on = ts.length && ts.every(t => t.done); const x = n > 1 ? (i / (n - 1)) * 100 : 50; return `<span class="ms ${on ? 'on' : ''}" style="left:${x}%"></span><span class="ml ${n > 1 && i === 0 ? 'first' : ''} ${n > 1 && i === n - 1 ? 'last' : ''}" style="left:${x}%;--mlw:${n > 1 ? Math.min(96, Math.floor(300 / n)) : 120}px">${esc(p.title)}</span>`; }).join('');
+  return `<div class="road" aria-label="${pct}% of the way"><div class="ln"></div><div class="done" style="width:${pct}%"></div>${pts}<span class="rv" style="left:calc(26px + (100% - 52px) * ${pct / 100})">${RVSVG}</span></div>`;
 }
 
 function viewHome() {
