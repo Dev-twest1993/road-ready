@@ -109,7 +109,7 @@ h1{font-family:var(--serif);font-weight:700;font-size:30px;text-shadow:0 2px 6px
 .road .ml.last{transform:translateX(calc(-100% + 10px));text-align:right}
 .road .rv{position:absolute;top:6px;transform:translateX(-50%);transition:left .8s cubic-bezier(.3,1.4,.5,1)}
 /* tabs */
-nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--nav);border-top:1px solid var(--div);padding:6px max(8px,calc(50% - 380px)) max(8px,env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(5,minmax(0,1fr));backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--nav);border-top:1px solid var(--div);padding:6px max(8px,calc(50% - 380px)) max(8px,env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(4,minmax(0,1fr));backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
 nav.tabs button{background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:var(--dim);min-height:48px;font-weight:500}
 nav.tabs button.on{color:var(--link);font-weight:700}
 .fab{position:fixed;z-index:21;right:18px;bottom:calc(env(safe-area-inset-bottom) + 84px);width:58px;height:58px;border-radius:18px;border:0;background:var(--acc);color:var(--onacc);box-shadow:0 10px 24px rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center}

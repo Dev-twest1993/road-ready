@@ -1,5 +1,5 @@
 // Road Ready: our plan from the house in Seminole to the forever farm.
-// One shared list of "items" (tasks, phases, assets, ledger entries, trip stops...) synced through Supabase.
+// One shared list of "items" (tasks, phases, assets, ledger entries, reno projects...) synced through Supabase.
 'use strict';
 const RR = Object.assign({ env: 'test', backend: 'local' }, window.RR || {});
 const ENV = RR.env;
@@ -69,9 +69,9 @@ const RVSVG = `<svg width="72" height="34" viewBox="0 0 84 40" aria-hidden="true
 // ---------- state ----------
 const S = {
   items: new Map(), user: null, member: false, ready: false,
-  tab: lsGet('rr-tab') || 'home', view: null,
-  tl: 1, who: 'All', hideDone: false, editMode: false,
-  period: 'month', cat: 'All', seg: 'ledger', tripTab: 'itinerary',
+  tab: ['home', 'tasks', 'money', 'rig'].includes(lsGet('rr-tab')) ? lsGet('rr-tab') : 'home', view: null,
+  who: 'All', hideDone: false, editMode: false,
+  period: 'month', cat: 'All', seg: 'ledger',
 };
 function lsGet(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (_) { return null; } }
 function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) { } }
@@ -160,25 +160,12 @@ const assetsIn = g => byKind('asset').filter(a => (a.data.group || 'other') === 
 const field = (a, label) => ((a.data.fields || []).find(f => f.k.toLowerCase() === label.toLowerCase()) || {}).v || '';
 const CATCOL = ['#A9C285', '#E3A65E', '#7FB7C9', '#C98FB7', '#D9C27A', '#B0A08F', '#8DD3A0', '#E08A6E'];
 
-// ---------- distance helpers ----------
-function miles(a, b) {
-  if (!a || !b || a.lat == null || b.lat == null) return 0;
-  const R = 3958.8, t = x => x * Math.PI / 180, dLa = t(b.lat - a.lat), dLo = t(b.lng - a.lng);
-  const h = Math.sin(dLa / 2) ** 2 + Math.cos(t(a.lat)) * Math.cos(t(b.lat)) * Math.sin(dLo / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(h)) * 1.2; // ~20% added for real roads
-}
-function tripLegs(trip) {
-  const st = trip.data.start || {}; let prev = st.lat != null ? st : null; const legs = [];
-  for (const s of kids(trip.id, 'stop')) { const p = s.data; const mi = prev && p.lat != null ? miles(prev, p) : 0; legs.push({ stop: s, mi, days: mi ? Math.max(1, Math.ceil(mi / 300)) : 0 }); if (p.lat != null) prev = p; }
-  return legs;
-}
-
 // ---------- seed data for testing ----------
 function seedRows() {
   const R = [];
   const mk = (kind, title, data = {}, parent = null, done = false) => { const r = { id: uid(), env: ENV, kind, parent_id: parent, position: R.filter(x => x.parent_id === parent && x.kind === kind).length + 1, title, done, data }; R.push(r); return r.id; };
   const d = n => addDays(n);
-  mk('meta', 'settings', { launchLabel: 'Late spring 2027', launchDate: '2027-05-15', roadStart: '2027-05-20', truckLeaseEnd: '2027-03-31', startupBudget: 15000, truckPayload: 3600, pinWeight: 2600, cargo: 800, fuelPrice: 3.6, mpg: 10, sunHours: 4.5 });
+  mk('meta', 'settings', { launchLabel: 'Late spring 2027', launchDate: '2027-05-15', truckLeaseEnd: '2027-03-31', startupBudget: 15000, truckPayload: 3600, pinWeight: 2600, cargo: 800, sunHours: 4.5 });
 
   const tasks = (phase, list) => list.forEach(([t, who, due, done, notes]) => mk('task', t, { who, due: due == null ? '' : (typeof due === 'number' ? d(due) : due), notes: notes || '' }, phase, !!done));
   let p = mk('phase', 'Florida groundwork', { timeline: 1 });
@@ -222,16 +209,6 @@ function seedRows() {
     ['Mail forwarding and domicile paperwork', 'Taylor', 135],
     ['Hit the road!', 'Both', '2027-05-20'],
   ]);
-  p = mk('phase', 'Loop 1: the three farms', { timeline: 2 });
-  tasks(p, [
-    ['Volunteer weekend at White Oak Pastures', 'Both', '2027-06-05'],
-    ['Polyface tour and volunteer day', 'Both', '2027-07-10'],
-    ['Visit Greg Judy at Green Pastures', 'Both', '2027-09-04'],
-  ]);
-  p = mk('phase', 'Scout NW Arkansas land', { timeline: 2 });
-  tasks(p, [['Shortlist 3 counties', 'Both', '2027-10-01'], ['Talk to a rural land agent', 'Tyler', '2027-10-15'], ['Price out a well and septic', 'Tyler', '2027-10-20']]);
-  p = mk('phase', 'Buy the forever farm', { timeline: 2 });
-  tasks(p, [['Land loan pre-approval', 'Tyler', ''], ['Make an offer', 'Both', ''], ['Pour the RV pad and run utilities', 'Tyler', '']]);
 
   // money
   const F = o => Object.entries(o).map(([k, v]) => ({ k, v }));
@@ -272,20 +249,6 @@ function seedRows() {
   [['Roof reseal', 'Done', 400, 410], ['LED lights', 'Done', 120, 110], ['Blackout shades', 'Done', 250, 230], ['Soft floor by the door', 'In progress', 300, 180], ['Two desks for work calls', 'Next', 350, 0], ['Dog crate nook for Wrangler and Murphy', 'Next', 200, 0], ['Bunk room into Mason\'s room', 'Next', 800, 0], ['Carpet out, vinyl plank in', 'Next', 900, 0], ['New mattress', 'Next', 600, 0], ['Paint the cabinets', 'Next', 220, 0], ['Water heater anode rod', 'Next', 30, 0]].forEach(([t, status, budget, spent]) => mk('reno', t, { status, budget, spent }, null, status === 'Done'));
   [['Trailer tires turn 6 years old', d(50), 'Replace before the first trip'], ['Repack wheel bearings', d(90), ''], ['Roof inspection', d(30), 'Every 90 days'], ['Torque the pin box bolts', d(100), '']].forEach(([t, due, notes]) => mk('maint', t, { due, notes }));
 
-  // road
-  const trip = mk('trip', 'Loop 1: The three farms', { dates: 'May to Nov 2027', start: { place: 'Home, Seminole FL', lat: 27.8395, lng: -82.7912 } });
-  [['White Oak Pastures, GA', 31.5235, -84.8669, 14, 'Farm', true, 'Full hookup', 700, 'Clear', 'Volunteer weekend'],
-  ['Smokies / Blue Ridge, NC', 35.4748, -83.3149, 7, 'Campground', false, 'Water + 30A', 350, 'Trees', '3 campground ideas'],
-  ['Polyface Farm, VA', 38.1385, -79.2087, 21, 'Farm', false, 'Dry camping', 0, 'Clear', 'Ask about weekend volunteer days'],
-  ['Green Pastures Farm, MO', 39.37, -92.40, 14, 'Farm', true, 'Electric only', 280, 'Clear', 'Greg Judy: bring work gloves'],
-  ['Fayetteville, AR (family + land scouting)', 36.0822, -94.1719, 21, 'Boondock', false, 'None', 0, 'Unknown', 'Scout Washington and Madison counties']]
-    .forEach(([t, lat, lng, nights, type, booked, hookups, cost, starlink, notes]) => mk('stop', t, { lat, lng, nights, type, booked, hookups, cost, starlink, notes, confirmation: booked ? 'RR-' + Math.floor(Math.random() * 9000 + 1000) : '' }, trip));
-  [['Buffalo National River, AR', 36.0634, -92.9077, 'Free camping at Tyler Bend'], ['Mammoth Cave, KY', 37.1862, -86.1, 'Good halfway stop'], ['Harvest Host near Chattanooga', 35.0456, -85.3097, 'Winery overnight']]
-    .forEach(([t, lat, lng, notes]) => mk('idea', t, { lat, lng, notes }, trip));
-  [['Helped move the broiler shelters at sunrise. Ask how many birds per shelter they start with.', 'Polyface Farm, VA', -3], ['Watched the cattle move across the paddock. Greg uses polywire and step-in posts, nothing fancy.', 'Green Pastures Farm, MO', -10]]
-    .forEach(([t, place, day]) => mk('journal', t, { place, date: d(day) }));
-  [['20 acres near Gentry, AR', { acres: 20, price: 180000, notes: 'Creek, some woods, no well yet', link: '' }], ['35 acres in Madison County, AR', { acres: 35, price: 210000, notes: 'Open pasture, county road frontage', link: '' }]]
-    .forEach(([t, dd]) => mk('land', t, dd));
   [['Truck lease ends', '2027-03-31', 'Tyler'], ['Renew boat registration', d(40), 'Tyler'], ['Mason\'s 1st birthday', '2027-01-27', 'Both']].forEach(([t, date, who]) => mk('reminder', t, { date, who }));
   return R;
 }
@@ -298,15 +261,14 @@ function render() {
   if (sb && (!S.user || S.authMode === 'newpass')) h = viewLogin();
   else if (sb && !S.member) h = viewJoin();
   else if (S.view && S.view.t === 'asset') h = viewAsset();
-  else if (S.view && S.view.t === 'trip') h = viewTrip();
   else if (S.view && S.view.t === 'settings') h = viewSettings();
-  else h = ({ home: viewHome, tasks: viewTasks, money: viewMoney, rig: viewRig, road: viewRoad }[S.tab] || viewHome)();
+  else h = ({ home: viewHome, tasks: viewTasks, money: viewMoney, rig: viewRig }[S.tab] || viewHome)();
   app.innerHTML = `<div class="wrap">${ENV === 'test' ? '<div class="banner"><b>TEST</b> Sample data. Change anything you like. Reset it in Settings.</div>' : ''}${h}</div>`;
   app.dataset.k = key; app.scrollTop = keep;
   const authed = !sb || (S.user && S.member);
   $('tabs').hidden = !authed; $('fab').hidden = !authed;
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === S.tab));
-  wireSortables(); if (S.view && S.view.t === 'trip') drawMap();
+  wireSortables();
 }
 
 
@@ -336,8 +298,8 @@ function roadStrip(tl, startLabel, endLabel) {
 }
 
 function viewHome() {
-  const tl = S.tl, st = tlStats(tl), s = SET();
-  const title = tl === 1 ? 'Road to Launch' : 'Road to the Farm';
+  const tl = 1, st = tlStats(tl), s = SET();
+  const title = 'Road to Launch';
   const open = st.ph.flatMap(p => kids(p.id, 'task').filter(t => !t.done).map(t => ({ t, p })));
   open.sort((a, b) => (a.t.data.due || '9999') < (b.t.data.due || '9999') ? -1 : 1);
   const rem = byKind('reminder').filter(r => r.data.date && daysUntil(r.data.date) >= -7).sort((a, b) => a.data.date < b.data.date ? -1 : 1).slice(0, 3);
@@ -350,14 +312,13 @@ function viewHome() {
   const airNet = air ? sums(entries(air.id).filter(e => inPeriod(e, 'month'))).net : 0;
   const startup = startupSpent();
   return `
-  <div class="top"><div class="t"><span class="eyebrow">Phase ${tl} · ${tl === 1 ? 'Prep in Florida' : 'On the road'}</span><h1>${title}</h1></div>
+  <div class="top"><div class="t"><span class="eyebrow">Prep in Florida</span><h1>${title}</h1></div>
     <button class="btn icon" data-act="settings" aria-label="Settings">${ic('gear')}</button></div>
-  <div class="seg" role="tablist"><button class="${tl === 1 ? 'on' : ''}" data-act="tl" data-v="1">Road to Launch</button><button class="${tl === 2 ? 'on' : ''}" data-act="tl" data-v="2">Road to the Farm</button></div>
   ${board('home', [
     ['progress', secH('Progress') + `<div class="card">
       <div style="display:flex;align-items:baseline;gap:10px"><span class="num" style="font-size:40px;font-family:var(--serif)">${st.pct}%</span><span class="muted">${st.done} of ${st.ts.length} tasks done</span></div>
       ${roadStrip(tl)}
-      ${tl === 1 ? `<button class="link" data-act="settings" style="text-align:left">Target launch: <b style="color:var(--text)">${esc(s.launchLabel || 'Not set')}</b> <span class="dim">· flexible</span></button>` : `<button class="link" data-act="tab" data-v="road" style="text-align:left">Open the road plan</button>`}
+      <button class="link" data-act="settings" style="text-align:left">Target launch: <b style="color:var(--text)">${esc(s.launchLabel || 'Not set')}</b> <span class="dim">· flexible</span></button>
     </div>`, true],
     ['upnext', secH('Up next', '<button class="link" data-act="tab" data-v="tasks">See all</button>') + `<div class="card flush list">${upNext || '<div class="empty">Nothing open. Nice work.</div>'}${rem.map(r => rowWrap(r, `<span class="bubble">${ic('bell', 16)}</span><div class="main"><span class="ti">${esc(r.title)}</span><span class="sub">Reminder · ${fmtD(r.data.date)}</span></div>`)).join('')}</div>`],
     ['glance', secH('At a glance') + `<div class="grid2">
@@ -376,7 +337,7 @@ function startupSpent() {
 }
 
 function viewTasks() {
-  const tl = S.tl, ph = phasesOf(tl), em = S.editMode;
+  const tl = 1, ph = phasesOf(tl), em = S.editMode;
   const show = t => (S.who === 'All' || (t.data.who || 'Both') === S.who) && !(S.hideDone && t.done);
   const cards = ph.map((p, i) => {
     const ts = kids(p.id, 'task'); const done = ts.filter(t => t.done).length;
@@ -394,7 +355,6 @@ function viewTasks() {
   return `
   <div class="top"><div class="t"><span class="eyebrow">Drag the dots to move things. Swipe left to edit or delete.</span><h1>Tasks</h1></div>
     <button class="btn ${em ? 'acc' : ''}" data-act="editmode">${em ? 'Done' : 'Edit'}</button></div>
-  <div class="seg"><button class="${tl === 1 ? 'on' : ''}" data-act="tl" data-v="1">Road to Launch</button><button class="${tl === 2 ? 'on' : ''}" data-act="tl" data-v="2">Road to the Farm</button></div>
   <div class="chips">${['All', 'Tyler', 'Taylor', 'Both'].map(w => `<button class="chip ${S.who === w ? 'on' : ''}" data-act="who" data-v="${w}">${w}</button>`).join('')}<button class="chip ${S.hideDone ? 'on' : ''}" data-act="hidedone">Hide done</button></div>
   ${em ? '<div class="banner" style="background:rgba(169,194,133,.14);border-color:rgba(169,194,133,.4);color:#D5E6BC">Edit mode: tap a phase name to rename it, delete phases, or drag a task onto another phase to move it.</div>' : ''}
   <div class="phases" data-sort="phase" style="display:flex;flex-direction:column;gap:14px">${cards || '<div class="card empty">No phases yet.</div>'}</div>
@@ -495,81 +455,6 @@ function viewRig() {
   ])}`;
 }
 
-function viewRoad() {
-  const s = SET(); const st = tlStats(2); const trips = byKind('trip'); const trip = trips[0];
-  const legs = trip ? tripLegs(trip) : []; const mi = legs.reduce((t, l) => t + l.mi, 0);
-  const rs = s.roadStart ? daysUntil(s.roadStart) : null;
-  const next = legs.find(l => !l.stop.done);
-  const jour = byKind('journal').sort((a, b) => (b.data.date || '') < (a.data.date || '') ? -1 : 1);
-  const land = byKind('land');
-  const air = byKind('asset').find(a => a.data.type === 'airbnb'); const am = air ? sums(entries(air.id).filter(e => inPeriod(e, 'month'))) : { inc: 0, net: 0 };
-  return `
-  <div class="top"><div class="t"><span class="eyebrow">Phase 2 · On the road</span><h1>Road to the Farm</h1></div></div>
-  ${board('road', [
-    ['progress', secH('Progress') + `<div class="card">
-      <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><span class="num" style="font-size:26px;font-family:var(--serif)">${rs == null ? 'Set a road date' : rs > 0 ? rs + ' days to go' : 'Day ' + (1 - rs) + ' on the road'}</span><span class="muted">${legs.length} stops · about ${Math.round(mi).toLocaleString()} mi</span></div>
-      ${roadStrip(2)}
-      <span class="muted small">${st.done} of ${st.ts.length} farm-path tasks done. Edit these phases on the Tasks tab.</span></div>`, true],
-    ['next', next ? secH('Next stop') + `<button class="card" data-act="trip" data-id="${trip.id}" style="text-align:left;color:var(--text);display:flex;flex-direction:column;gap:8px">
-      <b style="font-family:var(--serif);font-size:20px">${esc(next.stop.title)}</b>
-      <span class="muted small">${next.days ? next.days + ' travel day' + (next.days > 1 ? 's' : '') + ' · ' : ''}${next.stop.data.booked ? 'Booked' : 'Not booked yet'} · ${num(next.stop.data.nights)} nights</span>
-      <div style="display:flex;gap:8px;flex-wrap:wrap"><span class="pill ${next.stop.data.starlink === 'Clear' ? '' : 'no'}">Starlink: ${esc(next.stop.data.starlink || 'Unknown')}</span><span class="pill no">${esc(next.stop.data.hookups || 'Hookups unknown')}</span></div></button>` : ''],
-    ['trips', secH('Trips') + `<div class="list" data-sort="trip" style="gap:10px">${trips.map(t => `<div class="rowwrap" data-id="${t.id}" style="border:0"><button class="tile" data-act="trip" data-id="${t.id}"><div class="tt"><span class="ic">${ic('map')}</span><span class="nm">${esc(t.title)}</span><span class="muted small">${kids(t.id, 'stop').length} stops</span></div><span class="muted small">${esc(t.data.dates || '')} · Open trip planner</span></button></div>`).join('')}</div>
-      <button class="btn" data-act="new" data-kind="trip">${ic('plus', 16, 2.2)}New trip</button>`],
-    ['journal', secH('Farm journal', `<span class="small dim">${jour.length} logged</span>`) + `<div class="card flush list">${jour.map(j => rowWrap(j, `<div class="main"><span class="sub">${esc(j.data.place || '')}${j.data.date ? ' · ' + fmtD(j.data.date) : ''}</span><span class="ti" style="font-size:14px">${esc(j.title)}</span></div>`)).join('') || '<div class="empty">No notes yet.</div>'}${addRow('Add a journal note', 'new', 'data-kind="journal"')}</div>`],
-    ['land', secH('Land scouting') + `<div class="card flush"><div class="list" data-sort="land">${land.map(l => rowWrap(l, `<div class="main"><span class="ti">${esc(l.title)}</span><span class="sub">${[l.data.acres ? l.data.acres + ' acres' : '', num(l.data.price) ? money(num(l.data.price)) : '', num(l.data.acres) && num(l.data.price) ? money(num(l.data.price) / num(l.data.acres)) + '/acre' : '', esc(l.data.notes || '')].filter(Boolean).join(' · ')}</span></div>${l.data.link ? `<a href="${esc(l.data.link)}" target="_blank" rel="noopener" class="small">Listing</a>` : ''}`, { grip: true })).join('')}</div>${addRow('Pin a piece of land', 'new', 'data-kind="land"')}</div>`],
-    ['home', secH('Back home') + `<button class="card" data-act="tab" data-v="money" style="text-align:left;color:var(--text)"><b>Airbnb this month</b><div class="muted small" style="margin-top:4px">Income ${money(am.inc)} · profit ${money(am.net)}</div></button>`],
-  ])}`;
-}
-
-function viewTrip() {
-  const t = get(S.view.id); if (!t) { S.view = null; return viewRoad(); }
-  const legs = tripLegs(t); const mi = legs.reduce((x, l) => x + l.mi, 0); const days = legs.reduce((x, l) => x + l.days, 0);
-  const s = SET(); const fuel = mi / (num(s.mpg) || 10) * (num(s.fuelPrice) || 3.6);
-  const tab = S.tripTab; const ideas = kids(t.id, 'idea');
-  let body = '';
-  if (tab === 'itinerary') {
-    body = `<div class="card flush"><div class="list" data-sort="stop" data-parent="${t.id}">${legs.map((l, i) => { const p = l.stop.data; return rowWrap(l.stop, `<span class="pin">${i + 1}</span><div class="main"><span class="ti">${esc(l.stop.title)}</span><span class="sub">${l.mi ? `≈${Math.round(l.mi)} mi · ${l.days} day${l.days > 1 ? 's' : ''} drive · ` : ''}${num(p.nights)} nights · ${p.booked ? '<span class="ok">Booked</span>' : '<span class="amber">Not booked</span>'}${p.hookups ? ' · ' + esc(p.hookups) : ''}${p.notes ? ' · ' + esc(p.notes) : ''}</span></div>`, { grip: true, cls: l.stop.done ? 'done' : '' }); }).join('')}</div>${addRow('Add a stop', 'new', `data-kind="stop" data-parent="${t.id}"`)}</div>
-    <a class="btn" target="_blank" rel="noopener" href="${gmapsUrl(t)}">${ic('map', 16)}Open driving route in Google Maps</a>
-    <p class="dim small" style="margin:0">Miles are straight-line distance plus 20% for roads. Check RV height and weight limits in your RV GPS before you drive.</p>`;
-  } else if (tab === 'ideas') {
-    body = `<div class="card flush list">${ideas.map(x => rowWrap(x, `<span class="pin idea">${ic('pin', 14, 2)}</span><div class="main"><span class="ti">${esc(x.title)}</span><span class="sub">${esc(x.data.notes || '')}</span></div><button class="btn sm" data-act="promote" data-id="${x.id}">Add to route</button>`)).join('') || '<div class="empty">Save places you might visit.</div>'}${addRow('Add an idea', 'new', `data-kind="idea" data-parent="${t.id}"`)}</div>`;
-  } else if (tab === 'bookings') {
-    body = `<div class="card flush list">${legs.map(({ stop }) => rowWrap(stop, `<div class="main"><span class="ti">${esc(stop.title)}</span><span class="sub">${num(stop.data.nights)} nights${stop.data.confirmation ? ' · Conf. ' + esc(stop.data.confirmation) : ''}${stop.data.type ? ' · ' + esc(stop.data.type) : ''}</span></div><button class="pill ${stop.data.booked ? '' : 'no'}" style="border:0;min-height:32px" data-act="book" data-id="${stop.id}">${stop.data.booked ? 'Booked' : 'Not booked'}</button>`)).join('')}</div>`;
-  } else {
-    const stay = legs.reduce((x, l) => x + num(l.stop.data.cost), 0);
-    body = `<div class="grid3"><div class="stat"><span class="l">Stays</span><span class="v">${kmoney(stay)}</span></div><div class="stat"><span class="l">Fuel (est.)</span><span class="v">${kmoney(fuel)}</span></div><div class="stat"><span class="l">Total</span><span class="v amber">${kmoney(stay + fuel)}</span></div></div>
-    <div class="card flush list">${legs.map(({ stop, mi }) => rowWrap(stop, `<div class="main"><span class="ti">${esc(stop.title)}</span><span class="sub">${num(stop.data.nights)} nights${mi ? ` · ≈${Math.round(mi)} mi · fuel ${money(mi / (num(s.mpg) || 10) * (num(s.fuelPrice) || 3.6))}` : ''}</span></div><span class="amt">${money(num(stop.data.cost))}</span>`)).join('')}</div>
-    <button class="link" data-act="settings" style="text-align:left">Fuel uses ${s.mpg || 10} mpg towing and $${s.fuelPrice || 3.6}/gal. Change in Settings.</button>`;
-  }
-  return `
-  <div class="top" style="align-items:center"><button class="btn icon" data-act="back" aria-label="Back to Road">${ic('back')}</button><div class="t"><span class="eyebrow">${esc(t.data.dates || '')} · ${legs.length} stops</span><h1 style="font-size:24px">${esc(t.title)}</h1></div><button class="btn sm" data-act="edit" data-id="${t.id}">Edit</button></div>
-  ${board('trip', [
-    ['map', secH('Map') + '<div id="map" role="img" aria-label="Map of the trip"></div>', true],
-    ['totals', secH('Totals') + `<div class="grid3"><div class="stat"><span class="l">Distance</span><span class="v">${Math.round(mi).toLocaleString()} mi</span></div><div class="stat"><span class="l">Drive days</span><span class="v">${days}</span></div><div class="stat"><span class="l">Nights</span><span class="v">${legs.reduce((x, l) => x + num(l.stop.data.nights), 0)}</span></div></div>`],
-    ['plan', secH('Plan') + `<div class="seg">${['itinerary', 'ideas', 'bookings', 'costs'].map(k => `<button class="${tab === k ? 'on' : ''}" data-act="triptab" data-v="${k}">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</div>${body}`, true],
-  ])}`;
-}
-function gmapsUrl(t) {
-  const st = t.data.start; const stops = kids(t.id, 'stop').filter(s => s.data.lat != null);
-  if (!stops.length) return 'https://www.google.com/maps';
-  const ll = p => `${p.lat},${p.lng}`; const dest = stops[stops.length - 1].data; const way = stops.slice(0, -1).slice(0, 9).map(s => ll(s.data)).join('|');
-  return `https://www.google.com/maps/dir/?api=1&travelmode=driving${st && st.lat != null ? '&origin=' + ll(st) : ''}&destination=${ll(dest)}${way ? '&waypoints=' + encodeURIComponent(way) : ''}`;
-}
-let MAP = null;
-function drawMap() {
-  const el = $('map'); if (!el || !window.L) return;
-  if (MAP) { try { MAP.remove(); } catch (_) { } MAP = null; }
-  const t = get(S.view.id); MAP = L.map(el, { zoomControl: false, attributionControl: true });
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { maxZoom: 18, attribution: '&copy; OpenStreetMap &copy; CARTO' }).addTo(MAP);
-  const pts = []; const st = t.data.start;
-  if (st && st.lat != null) { pts.push([st.lat, st.lng]); L.marker([st.lat, st.lng], { icon: L.divIcon({ className: '', html: `<div class="pin" style="background:#F7EDE1">${ic('home', 14, 2.2)}</div>`, iconSize: [28, 28], iconAnchor: [14, 14] }) }).addTo(MAP).bindPopup(esc(st.place || 'Start')); }
-  kids(t.id, 'stop').forEach((s, i) => { if (s.data.lat == null) return; pts.push([s.data.lat, s.data.lng]); L.marker([s.data.lat, s.data.lng], { icon: L.divIcon({ className: '', html: `<div class="pin">${i + 1}</div>`, iconSize: [28, 28], iconAnchor: [14, 14] }) }).addTo(MAP).bindPopup(esc(s.title)); });
-  if (S.tripTab === 'ideas') kids(t.id, 'idea').forEach(s => { if (s.data.lat == null) return; L.marker([s.data.lat, s.data.lng], { icon: L.divIcon({ className: '', html: `<div class="pin idea">★</div>`, iconSize: [28, 28], iconAnchor: [14, 14] }) }).addTo(MAP).bindPopup(esc(s.title)); });
-  if (pts.length > 1) L.polyline(pts, { color: getComputedStyle(document.body).getPropertyValue('--acc').trim() || '#A9C285', weight: 4, opacity: .9, dashArray: '8 8' }).addTo(MAP);
-  if (pts.length) MAP.fitBounds(pts, { padding: [30, 30], maxZoom: 9 }); else MAP.setView([33, -88], 4);
-}
-
 function viewSettings() {
   const s = SET();
   const f = (k, label, type = 'text') => `<div class="fld"><label for="s_${k}">${label}</label><input class="in" id="s_${k}" data-set="${k}" type="${type}" value="${esc(s[k] ?? '')}"></div>`;
@@ -578,14 +463,12 @@ function viewSettings() {
   <div class="card" style="display:flex;flex-direction:column;gap:12px">
     <b>Dates</b>
     ${f('launchLabel', 'Target launch (what Home shows)')}
-    <div class="row2">${f('launchDate', 'Launch date', 'date')}${f('roadStart', 'First day on the road', 'date')}</div>
-    ${f('truckLeaseEnd', 'Truck lease ends', 'date')}
+    <div class="row2">${f('launchDate', 'Launch date', 'date')}${f('truckLeaseEnd', 'Truck lease ends', 'date')}</div>
     <b style="margin-top:6px">Money</b>
     ${f('startupBudget', 'Startup budget ($)', 'number')}
-    <b style="margin-top:6px">Rig and road</b>
+    <b style="margin-top:6px">Rig</b>
     <div class="row2">${f('truckPayload', 'Truck payload (lb)', 'number')}${f('pinWeight', 'Pin weight (lb)', 'number')}</div>
     <div class="row2">${f('cargo', 'Family, dogs, gear (lb)', 'number')}${f('sunHours', 'Sun hours per day', 'number')}</div>
-    <div class="row2">${f('mpg', 'MPG while towing', 'number')}${f('fuelPrice', 'Fuel $/gal', 'number')}</div>
     <span class="dim small">Changes save as you type.</span>
   </div>
   <div class="card" style="display:flex;flex-direction:column;gap:10px"><b>Look</b><span class="muted small">Try a color theme. This only changes this device.</span>
@@ -622,25 +505,20 @@ function viewJoin() {
 
 // ---------- forms ----------
 const WHO = ['Tyler', 'Taylor', 'Both'];
-function phaseOpts() { return byKind('phase').sort((a, b) => (a.data.timeline || 1) - (b.data.timeline || 1) || a.position - b.position).map(p => [p.id, (p.data.timeline == 2 ? 'Farm · ' : '') + p.title]); }
+function phaseOpts() { return phasesOf(1).map(p => [p.id, p.title]); }
 const FORMS = {
   task: { name: 'Task', f: [['title', 'What needs doing?', 'text'], ['parent_id', 'Phase', 'select', phaseOpts], ['data.who', 'Who', 'chips', WHO], ['data.due', 'Due', 'date'], ['data.notes', 'Notes (optional)', 'textarea']] },
-  phase: { name: 'Phase', f: [['title', 'Phase name', 'text'], ['data.timeline', 'Timeline', 'select', () => [['1', 'Road to Launch'], ['2', 'Road to the Farm']]]] },
+  phase: { name: 'Phase', f: [['title', 'Phase name', 'text']] },
   entry: { name: 'Income or expense', f: [['data.type', 'Type', 'chips', [['expense', 'Expense'], ['income', 'Income']]], ['title', 'Description', 'text'], ['data.amount', 'Amount ($)', 'number'], ['parent_id', 'Which asset', 'select', () => byKind('asset').map(a => [a.id, a.title])], ['data.category', 'Category', 'cat'], ['data.date', 'Date', 'date'], ['data.note', 'Note (optional)', 'text']] },
   asset: { name: 'Asset', f: [['title', 'Name', 'text'], ['data.subtitle', 'Short description', 'text'], ['data.group', 'Section', 'select', () => [['property', 'Properties'], ['move', 'The move'], ['other', 'Other assets']]], ['data.type', 'Kind', 'select', () => [['airbnb', 'Airbnb'], ['rental', 'Long-term rental'], ['rv', '5th wheel'], ['truck', 'Truck'], ['boat', 'Boat'], ['other', 'Other']]]] },
   reno: { name: 'Reno project', f: [['title', 'Project', 'text'], ['data.status', 'Status', 'chips', ['Next', 'In progress', 'Done']], ['data.budget', 'Budget ($)', 'number'], ['data.spent', 'Spent so far ($)', 'number'], ['data.notes', 'Notes', 'textarea']] },
-  stop: { name: 'Trip stop', f: [['place', 'Place', 'place'], ['parent_id', 'Trip', 'select', () => byKind('trip').map(t => [t.id, t.title])], ['data.nights', 'Nights', 'number'], ['data.type', 'Kind of stay', 'select', () => ['Farm', 'Campground', 'Boondock', 'Harvest Host', 'Family', 'State park'].map(x => [x, x])], ['data.hookups', 'Hookups', 'select', () => ['Full hookup', 'Water + 50A', 'Water + 30A', 'Electric only', 'Dry camping', 'None'].map(x => [x, x])], ['data.starlink', 'Starlink sky view', 'chips', ['Clear', 'Trees', 'Unknown']], ['data.booked', 'Booked', 'toggle'], ['data.confirmation', 'Confirmation #', 'text'], ['data.cost', 'Cost of stay ($)', 'number'], ['data.notes', 'Notes', 'textarea']] },
-  idea: { name: 'Place idea', f: [['place', 'Place', 'place'], ['parent_id', 'Trip', 'select', () => byKind('trip').map(t => [t.id, t.title])], ['data.notes', 'Why go?', 'textarea']] },
-  trip: { name: 'Trip', f: [['title', 'Trip name', 'text'], ['data.dates', 'When', 'text'], ['start', 'Starting from', 'place']] },
-  journal: { name: 'Journal note', f: [['title', 'What happened? What did you learn?', 'textarea'], ['data.place', 'Farm or place', 'text'], ['data.date', 'Date', 'date']] },
-  land: { name: 'Land', f: [['title', 'Name', 'text'], ['data.acres', 'Acres', 'number'], ['data.price', 'Price ($)', 'number'], ['data.notes', 'Notes', 'textarea'], ['data.link', 'Listing link', 'text']] },
   reminder: { name: 'Reminder', f: [['title', 'Remind us to...', 'text'], ['data.date', 'Date', 'date'], ['data.who', 'Who', 'chips', WHO]] },
   solar: { name: 'Solar part', f: [['title', 'Part', 'text'], ['data.qty', 'How many', 'number'], ['data.watts', 'Watts each (panels)', 'number'], ['data.ah', 'Amp-hours each (batteries)', 'number'], ['data.cost', 'Total cost ($)', 'number'], ['done', 'Bought', 'toggle']] },
   load: { name: 'Device', f: [['title', 'Device', 'text'], ['data.watts', 'Watts', 'number'], ['data.hours', 'Hours per day', 'number']] },
   solarstep: { name: 'Install step', f: [['title', 'Step', 'text'], ['done', 'Done', 'toggle']] },
   maint: { name: 'Maintenance', f: [['title', 'What', 'text'], ['data.due', 'Due', 'date'], ['data.notes', 'Notes', 'text']] },
 };
-const ADDABLE = [['task', 'Task', 'tasks'], ['entry', 'Expense', 'dollar'], ['reno', 'Reno project', 'wrench'], ['stop', 'Trip stop', 'pin'], ['journal', 'Journal note', 'book'], ['reminder', 'Reminder', 'bell'], ['phase', 'Phase', 'flag'], ['asset', 'Asset', 'layers'], ['land', 'Land', 'map'], ['solar', 'Solar part', 'sun'], ['load', 'Device', 'bolt'], ['maint', 'Maintenance', 'rig']];
+const ADDABLE = [['task', 'Task', 'tasks'], ['entry', 'Expense', 'dollar'], ['reno', 'Reno project', 'wrench'], ['reminder', 'Reminder', 'bell'], ['phase', 'Phase', 'flag'], ['asset', 'Asset', 'layers'], ['solar', 'Solar part', 'sun'], ['load', 'Device', 'bolt'], ['maint', 'Maintenance', 'rig']];
 
 function getPath(it, p) { if (p.startsWith('data.')) return (it.data || {})[p.slice(5)]; return it[p]; }
 let SHEET = null;
@@ -655,12 +533,10 @@ function openForm(kind, item, ctx = {}) {
   const F = FORMS[kind]; if (!F) return;
   const it = item || { kind, title: '', data: {}, done: false, parent_id: ctx.parent || null };
   if (!item) { // sensible defaults
-    if (kind === 'task') { it.data.who = 'Both'; it.parent_id = ctx.parent || (phasesOf(S.tl)[0] || byKind('phase')[0] || {}).id; }
-    if (kind === 'phase') it.data.timeline = String(ctx.tl || S.tl);
+    if (kind === 'task') { it.data.who = 'Both'; it.parent_id = ctx.parent || (phasesOf(1)[0] || byKind('phase')[0] || {}).id; }
+    if (kind === 'phase') it.data.timeline = 1;
     if (kind === 'entry') { it.data.type = 'expense'; it.data.date = TODAY; it.parent_id = ctx.parent || (S.view && S.view.t === 'asset' ? S.view.id : (byKind('asset')[0] || {}).id); }
     if (kind === 'reno') it.data.status = 'Next';
-    if (kind === 'stop' || kind === 'idea') { it.parent_id = ctx.parent || (S.view && S.view.t === 'trip' ? S.view.id : (byKind('trip')[0] || {}).id); if (kind === 'stop') { it.data.nights = 7; it.data.starlink = 'Unknown'; it.data.type = 'Campground'; it.data.hookups = 'Full hookup'; } }
-    if (kind === 'journal') it.data.date = TODAY;
     if (kind === 'reminder') { it.data.who = 'Both'; it.data.date = addDays(7); }
     if (kind === 'asset') { it.data.group = 'other'; it.data.type = 'other'; }
   }
@@ -698,7 +574,7 @@ function saveForm() {
     const txt = pl.value.trim(); const P = SHEET.place && SHEET.place.place === txt ? SHEET.place : { place: txt, lat: null, lng: null };
     if (kind === 'trip') out.data.start = P; else { out.title = txt; out.data.lat = P.lat; out.data.lng = P.lng; }
   }
-  if (kind === 'phase') out.data.timeline = +out.data.timeline || 1;
+  if (kind === 'phase') out.data.timeline = item ? (item.data.timeline || 1) : 1;
   if (kind === 'reno') out.done = out.data.status === 'Done';
   if (!out.title && kind !== 'trip') { toast('Give it a name first'); return; }
   if (kind === 'trip' && !out.title) { toast('Give the trip a name'); return; }
@@ -741,7 +617,6 @@ document.addEventListener('click', e => {
   const rw = t.closest('.rowwrap.open'); if (rw && t.classList.contains('row')) { closeSwipes(); return; }
   switch (act) {
     case 'tab': S.tab = d.v; S.view = null; lsSet('rr-tab', S.tab); closeSwipes(); render(); $('app').scrollTop = 0; break;
-    case 'tl': S.tl = +d.v; render(); break;
     case 'who': S.who = d.v; render(); break;
     case 'hidedone': S.hideDone = !S.hideDone; render(); break;
     case 'editmode': S.editMode = !S.editMode; render(); break;
@@ -750,18 +625,14 @@ document.addEventListener('click', e => {
     case 'del': { const it = get(d.id); if (!it) return; closeSheet(); closeSwipes(); const n = descendants(d.id).length; if (n && !confirmDelete(it, n)) return; del(d.id, (FORMS[it.kind] || {}).name); break; }
     case 'new': closeSheet(); openForm(d.kind, null, { parent: d.parent, tl: d.tl }); break;
     case 'asset': S.view = { t: 'asset', id: d.id }; S.cat = 'All'; S.seg = 'ledger'; render(); $('app').scrollTop = 0; break;
-    case 'trip': S.view = { t: 'trip', id: d.id }; S.tripTab = 'itinerary'; render(); $('app').scrollTop = 0; break;
     case 'settings': S.view = { t: 'settings', id: '' }; render(); $('app').scrollTop = 0; break;
     case 'back': S.view = null; render(); break;
     case 'period': S.period = d.v; render(); break;
     case 'cat': S.cat = d.v; render(); break;
     case 'seg': S.seg = d.v; render(); break;
-    case 'triptab': S.tripTab = d.v; render(); break;
     case 'field': closeSwipes(); openField(+d.i); break;
     case 'delfield': { const a = get(S.view.id); const fs = [...(a.data.fields || [])]; const [gone] = fs.splice(+d.i, 1); closeSwipes(); upd(a.id, { data: { fields: fs } }); toast(`${gone.k} removed`, () => { const cur = [...(get(a.id).data.fields || [])]; cur.splice(+d.i, 0, gone); upd(a.id, { data: { fields: cur } }); }); break; }
     case 'payload': S.view = { t: 'settings', id: '' }; render(); setTimeout(() => $('s_truckPayload') && $('s_truckPayload').focus(), 50); break;
-    case 'promote': { e.stopPropagation(); const it = get(d.id); const pos = kids(it.parent_id, 'stop').reduce((m, i) => Math.max(m, i.position), 0) + 1; upd(d.id, { kind: 'stop', position: pos, data: { nights: 3, booked: false, starlink: 'Unknown' } }); toast('Added to the route'); break; }
-    case 'book': { e.stopPropagation(); const it = get(d.id); upd(d.id, { data: { booked: !it.data.booked } }); break; }
     case 'pickplace': { const x = S._geo[+d.i]; const name = x.display_name.split(', ').slice(0, 2).join(', '); SHEET.place = { place: name, lat: +x.lat, lng: +x.lon }; const inp = document.querySelector('[data-place]'); inp.value = name; $('placeres').innerHTML = ''; $('placenote').textContent = 'On the map ✓'; break; }
     case 'reseed': reseed(); break;
     case 'signout': if (sb) sb.auth.signOut(); break;
@@ -927,10 +798,11 @@ function fitTop() {
   document.documentElement.style.setProperty('--top', (envTop > 0 ? envTop : (standalone && innerHeight >= screen.height - 2 ? 47 : 0)) + 'px');
 }
 const THEMES = [['cedar', 'Cedar cabin'], ['slate', 'Slate'], ['midnight', 'Midnight'], ['graphite', 'Graphite']];
-function applyTheme(t) { t = THEMES.some(x => x[0] === t) ? t : 'cedar'; if (t === 'cedar') delete document.body.dataset.theme; else document.body.dataset.theme = t; const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = getComputedStyle(document.body).getPropertyValue('--wood').trim() || '#24130A'; }
-applyTheme(new URLSearchParams(location.search).get('theme') || lsGet('rr-theme') || 'cedar');
+function applyTheme(t) { t = THEMES.some(x => x[0] === t) ? t : 'midnight'; if (t === 'cedar') delete document.body.dataset.theme; else document.body.dataset.theme = t; const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = getComputedStyle(document.body).getPropertyValue('--wood').trim() || '#24130A'; }
+if (lsGet('rr-theme-v') !== 2) { lsSet('rr-theme', 'midnight'); lsSet('rr-theme-v', 2); }
+applyTheme(new URLSearchParams(location.search).get('theme') || lsGet('rr-theme') || 'midnight');
 fitTop(); addEventListener('resize', fitTop);
-$('tabs').innerHTML = [['home', 'Home'], ['tasks', 'Tasks'], ['money', 'Money'], ['rig', 'Rig'], ['road', 'Road']].map(([k, l]) => `<button data-act="tab" data-tab="${k}" data-v="${k}">${ic(k === 'home' ? 'home' : k, 22)}${l}</button>`).join('');
+$('tabs').innerHTML = [['home', 'Home'], ['tasks', 'Tasks'], ['money', 'Money'], ['rig', 'Rig']].map(([k, l]) => `<button data-act="tab" data-tab="${k}" data-v="${k}">${ic(k === 'home' ? 'home' : k, 22)}${l}</button>`).join('');
 $('fab').innerHTML = ic('plus', 26, 2.4); $('fab').onclick = openPicker;
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
 (async () => {
