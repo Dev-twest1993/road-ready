@@ -568,7 +568,7 @@ function drawMap() {
   if (st && st.lat != null) { pts.push([st.lat, st.lng]); L.marker([st.lat, st.lng], { icon: L.divIcon({ className: '', html: `<div class="pin" style="background:#F7EDE1">${ic('home', 14, 2.2)}</div>`, iconSize: [28, 28], iconAnchor: [14, 14] }) }).addTo(MAP).bindPopup(esc(st.place || 'Start')); }
   kids(t.id, 'stop').forEach((s, i) => { if (s.data.lat == null) return; pts.push([s.data.lat, s.data.lng]); L.marker([s.data.lat, s.data.lng], { icon: L.divIcon({ className: '', html: `<div class="pin">${i + 1}</div>`, iconSize: [28, 28], iconAnchor: [14, 14] }) }).addTo(MAP).bindPopup(esc(s.title)); });
   if (S.tripTab === 'ideas') kids(t.id, 'idea').forEach(s => { if (s.data.lat == null) return; L.marker([s.data.lat, s.data.lng], { icon: L.divIcon({ className: '', html: `<div class="pin idea">★</div>`, iconSize: [28, 28], iconAnchor: [14, 14] }) }).addTo(MAP).bindPopup(esc(s.title)); });
-  if (pts.length > 1) L.polyline(pts, { color: '#A9C285', weight: 4, opacity: .9, dashArray: '8 8' }).addTo(MAP);
+  if (pts.length > 1) L.polyline(pts, { color: getComputedStyle(document.body).getPropertyValue('--acc').trim() || '#A9C285', weight: 4, opacity: .9, dashArray: '8 8' }).addTo(MAP);
   if (pts.length) MAP.fitBounds(pts, { padding: [30, 30], maxZoom: 9 }); else MAP.setView([33, -88], 4);
 }
 
@@ -590,6 +590,8 @@ function viewSettings() {
     <div class="row2">${f('mpg', 'MPG while towing', 'number')}${f('fuelPrice', 'Fuel $/gal', 'number')}</div>
     <span class="dim small">Changes save as you type.</span>
   </div>
+  <div class="card" style="display:flex;flex-direction:column;gap:10px"><b>Look</b><span class="muted small">Try a color theme. This only changes this device.</span>
+    <div class="chips">${THEMES.map(([k, l]) => `<button class="chip ${(document.body.dataset.theme || 'cedar') === k ? 'on' : ''}" data-act="theme" data-v="${k}">${l}</button>`).join('')}</div></div>
   ${ENV === 'test' ? `<div class="card" style="display:flex;flex-direction:column;gap:10px"><b>Test data</b><span class="muted small">Wipes everything in the test app and loads the sample data again. The live app is never touched.</span><button class="btn danger" data-act="reseed">Reset test data</button></div>` : ''}
   ${sb ? `<button class="btn" data-act="signout">Sign out${S.user ? ' (' + esc(S.user.email) + ')' : ''}</button>` : '<span class="dim small">Test data is saved on this device only.</span>'}`;
 }
@@ -764,6 +766,7 @@ document.addEventListener('click', e => {
     case 'pickplace': { const x = S._geo[+d.i]; const name = x.display_name.split(', ').slice(0, 2).join(', '); SHEET.place = { place: name, lat: +x.lat, lng: +x.lon }; const inp = document.querySelector('[data-place]'); inp.value = name; $('placeres').innerHTML = ''; $('placenote').textContent = 'On the map ✓'; break; }
     case 'reseed': reseed(); break;
     case 'signout': if (sb) sb.auth.signOut(); break;
+    case 'theme': lsSet('rr-theme', d.v); applyTheme(d.v); render(); break;
     case 'authmode': S.authMode = d.v; render(); break;
     case 'forgot': { const em = ($('lemail') || {}).value; if (!em || !em.includes('@')) return toast('Type your email first'); sb.auth.resetPasswordForEmail(em.trim(), { redirectTo: location.origin + location.pathname }).then(({ error }) => toast(error ? error.message : 'Check your email for a reset link')); break; }
   }
@@ -892,6 +895,9 @@ function fitTop() {
   const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
   document.documentElement.style.setProperty('--top', (envTop > 0 ? envTop : (standalone && innerHeight >= screen.height - 2 ? 47 : 0)) + 'px');
 }
+const THEMES = [['cedar', 'Cedar cabin'], ['slate', 'Slate'], ['midnight', 'Midnight'], ['graphite', 'Graphite']];
+function applyTheme(t) { t = THEMES.some(x => x[0] === t) ? t : 'cedar'; if (t === 'cedar') delete document.body.dataset.theme; else document.body.dataset.theme = t; const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = getComputedStyle(document.body).getPropertyValue('--wood').trim() || '#24130A'; }
+applyTheme(new URLSearchParams(location.search).get('theme') || lsGet('rr-theme') || 'cedar');
 fitTop(); addEventListener('resize', fitTop);
 $('tabs').innerHTML = [['home', 'Home'], ['tasks', 'Tasks'], ['money', 'Money'], ['rig', 'Rig'], ['road', 'Road']].map(([k, l]) => `<button data-act="tab" data-tab="${k}" data-v="${k}">${ic(k === 'home' ? 'home' : k, 22)}${l}</button>`).join('');
 $('fab').innerHTML = ic('plus', 26, 2.4); $('fab').onclick = openPicker;
