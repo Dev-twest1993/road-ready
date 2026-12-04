@@ -1,0 +1,13 @@
+{
+  "name": "Road Ready (test)",
+  "short_name": "Road Test",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#3A2216",
+  "theme_color": "#24130A",
+  "icons": [
+    {"src": "../icon-180-test.png", "sizes": "180x180", "type": "image/png"},
+    {"src": "../icon-512-test.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}
+  ]
+}
