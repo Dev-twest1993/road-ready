@@ -216,3 +216,31 @@ body.dragging,body.dragging *{-webkit-user-select:none;user-select:none;cursor:g
 .dk{font-size:13px;color:var(--muted);flex-shrink:0;min-width:96px}
 .dv{flex:1;text-align:right;font-size:15px;font-weight:500;overflow-wrap:anywhere}
 #dnotes{min-height:120px}
+
+/* launch readiness */
+.road.short{height:62px;margin:4px 6px 0;padding-right:0}
+.road.short .ln,.road.short .done{right:22px}
+.road.short .ln,.road.short .done{top:44px}
+.road.short .rv{top:4px}
+.road .flag{position:absolute;right:0;top:26px;color:var(--acc);line-height:0}
+.road .flag svg{display:block}
+.bar.thin{height:6px;border:0;background:rgba(255,255,255,.08)}
+.bar.thin>i{background:var(--cc,var(--acc))!important}
+.bubble.cb{background:color-mix(in srgb,var(--cc) 18%,transparent);color:var(--cc)}
+.cattile{display:flex;flex-direction:column;gap:6px;text-align:left;padding:14px;border-radius:var(--r,16px);background:var(--card);border:1px solid var(--div);color:var(--text);min-width:0;font:inherit;cursor:pointer}
+.cattile .ct{display:flex;align-items:center;gap:8px;min-width:0}
+.cattile .nm{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cattile .pc{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--cc)}
+.cattile .l{font-size:12px;color:var(--muted)}
+.phead{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--div);cursor:pointer;-webkit-user-select:none;user-select:none}
+.phead .pt{flex:1;min-width:0;display:flex;flex-direction:column;gap:7px}
+.phead .pn{font-family:var(--serif);font-size:18px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.phead .pcount{font-variant-numeric:tabular-nums}
+.phead .chev{color:var(--muted);line-height:0;transition:transform .2s}
+.phead .chev svg{display:block}
+.phase.shut .phead{border-bottom:0}
+.phase.shut .chev{transform:rotate(-90deg)}
+.phase.shut .pbody{display:none}
+.rignote{display:flex;align-items:center;gap:8px;width:100%;padding:10px 14px;border:0;border-top:1px solid var(--div);background:none;color:var(--muted);font:inherit;font-size:12px;text-align:left;cursor:pointer}
+.rignote svg{display:block;flex-shrink:0}
+.vtag{font-size:11px;padding:3px 8px;border-radius:999px;background:rgba(255,255,255,.07);color:var(--muted);white-space:nowrap;flex-shrink:0;max-width:96px;overflow:hidden;text-overflow:ellipsis}

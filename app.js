@@ -52,6 +52,7 @@ const I = {
   bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
   map: '<path d="M9 4l-5 2v14l5-2 6 2 5-2V4l-5 2z"/><path d="M9 4v14M15 6v14"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  chev: '<path d="M6 9l6 6 6-6"/>',
 };
 const ic = (n, s = 20, w = 1.8) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n] || ''}</svg>`;
 const RVSVG = `<svg width="72" height="34" viewBox="0 0 84 40" aria-hidden="true"><g stroke="#1E1208" stroke-width="2" stroke-linejoin="round">
@@ -70,7 +71,7 @@ const RVSVG = `<svg width="72" height="34" viewBox="0 0 84 40" aria-hidden="true
 const S = {
   items: new Map(), user: null, member: false, ready: false,
   tab: ['home', 'tasks', 'money', 'rig'].includes(lsGet('rr-tab')) ? lsGet('rr-tab') : 'home', view: null,
-  who: 'All', hideDone: false, editMode: false,
+  who: 'All', hideDone: false, editMode: false, tseg: lsGet('rr-tseg') === 'shop' ? 'shop' : 'todo', shopFor: 'All',
   period: 'month', cat: 'All', seg: 'ledger',
 };
 function lsGet(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (_) { return null; } }
@@ -160,6 +161,16 @@ const assetsIn = g => byKind('asset').filter(a => (a.data.group || 'other') === 
 const field = (a, label) => ((a.data.fields || []).find(f => f.k.toLowerCase() === label.toLowerCase()) || {}).v || '';
 const CATCOL = ['#A9C285', '#E3A65E', '#7FB7C9', '#C98FB7', '#D9C27A', '#B0A08F', '#8DD3A0', '#E08A6E'];
 
+// Sample shopping list for the test app. place(type) returns the asset id for that kind of place.
+function shopSeed(place) {
+  const adelia = place('rental');
+  return [['Smart lock for the front door', { for: place('airbnb'), qty: 1, est: 180 }], ['Bath towels, set of 8', { for: place('airbnb'), qty: 2, est: 60 }], ['Pool chemicals', { for: place('airbnb'), qty: 1, est: 90 }],
+    ['Smoke detector batteries', { for: adelia, qty: 6, est: 3 }], ['Vinyl plank flooring', { for: place('rv'), qty: 6, est: 45, notes: 'Boxes. Measure the slide first.' }], ['Collapsible desk chairs', { for: place('rv'), qty: 2, est: 120 }],
+    ['Sewer hose and macerator kit', { for: place('rv'), qty: 1, est: 230 }], ['Hitch pin and lock', { for: place('truck'), qty: 1, est: 40 }]].filter(x => x[1].for);
+}
+const placeName = a => !a ? 'No place' : ({ airbnb: 'Airbnb home', rv: 'RV', truck: 'Truck' }[a.data.type] || a.title.split(' · ')[0]);
+const shopPlaces = () => byKind('asset').filter(a => a.data.group === 'property' || a.data.type === 'rv' || a.data.type === 'truck');
+
 // ---------- seed data for testing ----------
 function seedRows() {
   const R = [];
@@ -168,46 +179,43 @@ function seedRows() {
   mk('meta', 'settings', { launchLabel: 'Late spring 2027', launchDate: '2027-05-15', truckLeaseEnd: '2027-03-31', startupBudget: 15000, truckPayload: 3600, pinWeight: 2600, cargo: 800, sunHours: 4.5 });
 
   const tasks = (phase, list) => list.forEach(([t, who, due, done, notes]) => mk('task', t, { who, due: due == null ? '' : (typeof due === 'number' ? d(due) : due), notes: notes || '' }, phase, !!done));
-  let p = mk('phase', 'Florida groundwork', { timeline: 1 });
-  tasks(p, [
+  const cat = {}; CATS.forEach(([key, title]) => { cat[key] = mk('phase', title, { timeline: 1, key }); });
+  tasks(cat.airbnb, [
     ['Read the City of Seminole short-term rental rules', 'Tyler', -20, 1],
-    ['Talk to a CPA about losing homestead', 'Both', -12, 1],
-    ['Open a business checking account for the Airbnb', 'Taylor', -6, 1],
-    ['Enter value, mortgage and rent for all 3 homes', 'Tyler', -2, 0, 'Money tab: Tampa house, Jaywood, Home'],
     ['Call the City of Seminole about rental registration', 'Tyler', 8],
-    ['Register for Pinellas tourist development tax', 'Taylor', 11],
-    ['Register with Florida DOR for sales tax', 'Taylor', 14],
     ['Get DBPR vacation rental license', 'Taylor', 20],
-    ['Short-term rental insurance quotes', 'Tyler', 24],
-    ['Form LLCs for the rentals', 'Both', 37, 0, 'Talk to the lender first'],
-  ]);
-  p = mk('phase', 'Buy and hook up', { timeline: 1 });
-  tasks(p, [
-    ['Move the Sea Pro boat out of the side yard', 'Tyler', -9, 1],
     ['Get quotes for the 50-amp pedestal', 'Both', 16],
     ['Pick sewer plan: gravity tie-in or macerator', 'Tyler', 25, 0, 'Only use the macerator if the gravity tie-in won\'t work'],
     ['Pull permits and schedule inspections', 'Tyler', 40],
-    ['Shop 5th wheels in the $8k to $20k range', 'Both', 30],
-    ['Buy the truck before the lease ends', 'Tyler', '2027-02-15'],
-    ['Buy the 5th wheel', 'Both', '2027-01-20'],
-  ]);
-  p = mk('phase', 'Renovate and launch Airbnb', { timeline: 1 });
-  tasks(p, [
+    ['Move the Sea Pro boat out of the side yard', 'Tyler', -9, 1],
     ['Smart lock and noise monitor', 'Tyler', -15, 1],
     ['Hire a cleaner and pool service', 'Taylor', 45],
     ['Furnish and stock the house', 'Taylor', 60],
     ['Professional listing photos', 'Taylor', 70],
     ['Write the house manual and guidebook', 'Taylor', 72],
-    ['Reseal the RV roof', 'Tyler', 55],
-    ['Build two desks for work calls', 'Tyler', 80],
   ]);
-  p = mk('phase', 'Shakedown and hit the road', { timeline: 1 });
-  tasks(p, [
+  tasks(cat.rv, [
+    ['Shop 5th wheels in the $8k to $20k range', 'Both', 30],
+    ['Buy the 5th wheel', 'Both', '2027-01-20'],
     ['Install Starlink and test the Progressive VPN', 'Tyler', 110],
     ['Two-night shakedown at a state park', 'Both', 125],
     ['Vet records and travel kit for Wrangler and Murphy', 'Taylor', 130],
+  ]);
+  tasks(cat.truck, [
+    ['Decide: buy out the Dodge lease or buy new', 'Tyler', 20],
+    ['Get truck loan pre-approval', 'Tyler', 35],
+    ['Buy the truck before the lease ends', 'Tyler', '2027-02-15'],
+    ['Install the 5th wheel hitch', 'Tyler', '2027-02-25'],
+  ]);
+  tasks(cat.money, [
+    ['Talk to a CPA about losing homestead', 'Both', -12, 1],
+    ['Open a business checking account for the Airbnb', 'Taylor', -6, 1],
+    ['Enter value, mortgage and rent for all 3 homes', 'Tyler', -2, 0, 'Money tab: Adelia, Jaywood, Home'],
+    ['Register for Pinellas tourist development tax', 'Taylor', 11],
+    ['Register with Florida DOR for sales tax', 'Taylor', 14],
+    ['Short-term rental insurance quotes', 'Tyler', 24],
+    ['Form LLCs for the rentals', 'Both', 37, 0, 'Talk to the lender first'],
     ['Mail forwarding and domicile paperwork', 'Taylor', 135],
-    ['Hit the road!', 'Both', '2027-05-20'],
   ]);
 
   // money
@@ -231,7 +239,7 @@ function seedRows() {
     ['Duke Energy', 'expense', 238, m0 + '02', 'Utilities'],
     ['Guest supplies', 'expense', 210, -20, 'Supplies'],
   ]);
-  a = mk('asset', 'Tampa house', { group: 'property', type: 'rental', subtitle: 'Long-term rental', fields: F({ 'Estimated value': '', 'Mortgage balance': '', 'Monthly payment': '', 'Monthly rent': '$2,100', 'Lease ends': 'Jul 2027', 'Tenant': 'Sample tenant' }) });
+  a = mk('asset', 'Adelia', { group: 'property', type: 'rental', subtitle: 'Long-term rental, Tampa', fields: F({ 'Estimated value': '', 'Mortgage balance': '', 'Monthly payment': '', 'Monthly rent': '$2,100', 'Lease ends': 'Jul 2027', 'Tenant': 'Sample tenant' }) });
   ent(a, [['Rent', 'income', 2100, m0 + '01', 'Rent'], ['Rent', 'income', 2100, -32, 'Rent'], ['Mortgage', 'expense', 1600, m0 + '01', 'Mortgage'], ['Mortgage', 'expense', 1600, -32, 'Mortgage'], ['Water heater repair', 'expense', 180, -18, 'Repairs']]);
   a = mk('asset', 'Jaywood · Seminole', { group: 'property', type: 'rental', subtitle: 'Long-term rental', fields: F({ 'Estimated value': '', 'Mortgage balance': '', 'Monthly payment': '', 'Monthly rent': '$1,850', 'Lease ends': 'Mar 2027', 'Tenant': 'Sample tenant' }) });
   ent(a, [['Rent', 'income', 1850, m0 + '01', 'Rent'], ['Rent', 'income', 1850, -32, 'Rent'], ['Mortgage', 'expense', 1350, m0 + '01', 'Mortgage'], ['Mortgage', 'expense', 1350, -32, 'Mortgage'], ['Lawn care', 'expense', 60, -6, 'Upkeep']]);
@@ -247,8 +255,9 @@ function seedRows() {
   [['Two work laptops', 120, 9], ['Starlink', 50, 12], ['12V fridge (average)', 45, 24], ['Lights and fans', 40, 5], ['Phones and iPad', 20, 4], ['Water pump', 60, 0.5]].forEach(([t, watts, hours]) => mk('load', t, { watts, hours }));
   ['Size the system', 'Buy panels', 'Mount panels on the roof', 'Run wire through the fridge vent', 'Install batteries and inverter', 'Wire the charge controller', 'Test, label and fuse everything'].forEach((t, i) => mk('solarstep', t, {}, null, i < 2));
   [['Roof reseal', 'Done', 400, 410], ['LED lights', 'Done', 120, 110], ['Blackout shades', 'Done', 250, 230], ['Soft floor by the door', 'In progress', 300, 180], ['Two desks for work calls', 'Next', 350, 0], ['Dog crate nook for Wrangler and Murphy', 'Next', 200, 0], ['Bunk room into Mason\'s room', 'Next', 800, 0], ['Carpet out, vinyl plank in', 'Next', 900, 0], ['New mattress', 'Next', 600, 0], ['Paint the cabinets', 'Next', 220, 0], ['Water heater anode rod', 'Next', 30, 0]].forEach(([t, status, budget, spent]) => mk('reno', t, { status, budget, spent }, null, status === 'Done'));
-  [['Trailer tires turn 6 years old', d(50), 'Replace before the first trip'], ['Repack wheel bearings', d(90), ''], ['Roof inspection', d(30), 'Every 90 days'], ['Torque the pin box bolts', d(100), '']].forEach(([t, due, notes]) => mk('maint', t, { due, notes }));
+  [['Trailer tires turn 6 years old', d(50), 'Replace before the first trip', 'RV'], ['Repack wheel bearings', d(90), '', 'RV'], ['Roof inspection', d(30), 'Every 90 days', 'RV'], ['Torque the pin box bolts', d(100), '', 'RV'], ['Oil change before the first tow', d(120), '', 'Truck'], ['Brake and tire check', d(125), '', 'Truck']].forEach(([t, due, notes, vehicle]) => mk('maint', t, { due, notes, vehicle }));
 
+  shopSeed(type => (R.find(r => r.kind === 'asset' && r.data.type === type) || {}).id).forEach(([t, dd]) => mk('shop', t, dd));
   [['Truck lease ends', '2027-03-31', 'Tyler'], ['Renew boat registration', d(40), 'Tyler'], ['Mason\'s 1st birthday', '2027-01-27', 'Both']].forEach(([t, date, who]) => mk('reminder', t, { date, who }));
   return R;
 }
@@ -291,38 +300,70 @@ const shortD = s => { const d = parseD(s); return d ? `${MON[d.getMonth()]} ${d.
 const checkBtn = it => `<button class="check ${it.done ? 'on' : ''}" data-act="toggle" data-id="${it.id}" aria-label="${it.done ? 'Mark not done' : 'Mark done'}">${it.done ? ic('check', 16, 3) : ''}</button>`;
 const addRow = (label, act, attrs = '') => `<button class="addrow" data-act="${act}" ${attrs}>${ic('plus', 16, 2.2)}${esc(label)}</button>`;
 
+const CATS = [['airbnb', 'Airbnb ready', 'house', '#F2B84B'], ['rv', 'RV ready', 'trailer', '#49CC68'], ['truck', 'Truck ready', 'truck', '#5AA9F0'], ['money', 'Money ready', 'dollar', '#B58CF0']];
 function phasesOf(tl) { return byKind('phase').filter(p => (p.data.timeline || 1) == tl); }
 function tlStats(tl) { const ph = phasesOf(tl); const ts = ph.flatMap(p => kids(p.id, 'task')); const done = ts.filter(t => t.done).length; return { ph, ts, done, pct: ts.length ? Math.round(done / ts.length * 100) : 0 }; }
-
-function roadStrip(tl, startLabel, endLabel) {
-  const { ph, pct } = tlStats(tl); const n = ph.length;
-  const pts = ph.map((p, i) => { const ts = kids(p.id, 'task'); const on = ts.length && ts.every(t => t.done); const x = n > 1 ? (i / (n - 1)) * 100 : 50; return `<span class="ms ${on ? 'on' : ''}" style="left:${x}%"></span><span class="ml ${n > 1 && i === 0 ? 'first' : ''} ${n > 1 && i === n - 1 ? 'last' : ''}" style="left:${x}%;--mlw:${n > 1 ? Math.min(96, Math.floor(300 / n)) : 120}px">${esc(p.title)}</span>`; }).join('');
-  return `<div class="road" aria-label="${pct}% of the way"><div class="ln"></div><div class="done" style="width:${pct}%"></div>${pts}<span class="rv" style="left:calc(36px + (100% - 72px) * ${pct / 100})">${RVSVG}</span></div>`;
+const catMeta = c => { const m = CATS.find(x => x[0] === c.data.key); return { icon: m ? m[2] : 'flag', color: m ? m[3] : '#9AA6B2' }; };
+// Everything that counts toward a category: its tasks, plus RV reno/solar/maintenance for RV ready and truck maintenance for Truck ready.
+function catItems(c) {
+  const out = kids(c.id, 'task');
+  if (c.data.key === 'rv') out.push(...byKind('reno'), ...byKind('solarstep'), ...byKind('maint').filter(m => (m.data.vehicle || 'RV') === 'RV'));
+  if (c.data.key === 'truck') out.push(...byKind('maint').filter(m => m.data.vehicle === 'Truck'));
+  return out;
+}
+function catStat(c) { const it = catItems(c); const done = it.filter(x => x.done).length; return { n: it.length, done, pct: it.length ? Math.round(done / it.length * 100) : 0 }; }
+function readiness() { const st = phasesOf(1).map(c => Object.assign({ c }, catStat(c))); return { st, pct: st.length ? Math.round(st.reduce((a, x) => a + x.pct, 0) / st.length) : 0 }; }
+function rvTrack(pct) {
+  return `<div class="road short" aria-label="${pct}% ready"><div class="ln"></div><div class="done" style="width:${pct}%"></div><span class="flag">${ic('flag', 18, 2)}</span><span class="rv" style="left:calc(36px + (100% - 72px) * ${pct / 100})">${RVSVG}</span></div>`;
+}
+function guessCat(text) {
+  const t = text.toLowerCase();
+  if (/truck|hitch|dodge|lease/.test(t)) return 'truck';
+  if (/llc|tax|insurance|value|mortgage|bank|checking|cpa|homestead|budget|loan|lender|domicile|mail forwarding/.test(t)) return 'money';
+  if (/\brv\b|5th wheel|fifth|roof|desk|starlink|shakedown|solar|camper|mattress|hit the road|vet records|wrangler|murphy/.test(t)) return 'rv';
+  return 'airbnb';
+}
+// One-time switch from the old step-by-step phases to the four readiness categories. Also gives a brand-new (live) app its categories.
+async function ensureCats() {
+  if (phasesOf(1).some(p => p.data.key)) return;
+  const made = {}, rows = [];
+  CATS.forEach(([key, title], i) => { const r = { id: uid(), env: ENV, kind: 'phase', parent_id: null, position: i + 1, title, done: false, data: { timeline: 1, key } }; S.items.set(r.id, r); rows.push(r); made[key] = r.id; });
+  await DB.insert(rows);
+  const old = byKind('phase').filter(p => !p.data.key); const pos = {};
+  for (const p of old) if ((p.data.timeline || 1) == 1) for (const t of kids(p.id, 'task')) { const k = guessCat(t.title); pos[k] = (pos[k] || 0) + 1; t.parent_id = made[k]; t.position = pos[k]; await DB.update(t.id, { parent_id: made[k], position: pos[k] }); }
+  for (const m of byKind('maint')) if (!m.data.vehicle) { m.data.vehicle = /truck|oil|brake/i.test(m.title) ? 'Truck' : 'RV'; await DB.update(m.id, { data: m.data }); }
+  if (old.length) { for (const p of old) { for (const d of descendants(p.id)) S.items.delete(d.id); S.items.delete(p.id); } await DB.remove(old.map(p => p.id)); }
 }
 
+function catTile(x) {
+  const m = catMeta(x.c);
+  return `<button class="cattile" data-act="gocat" data-id="${x.c.id}" style="--cc:${m.color}">
+    <span class="ct"><span class="bubble cb">${ic(m.icon, 16)}</span><span class="nm">${esc(x.c.title)}</span></span>
+    <span class="pc">${x.pct}%</span>
+    <span class="bar thin"><i style="width:${x.pct}%"></i></span>
+    <span class="l">${x.n ? `${x.done} of ${x.n} done` : 'Nothing added yet'}</span></button>`;
+}
 function viewHome() {
-  const tl = 1, st = tlStats(tl), s = SET();
-  const title = 'Road to Launch';
-  const open = st.ph.flatMap(p => kids(p.id, 'task').filter(t => !t.done).map(t => ({ t, p })));
-  open.sort((a, b) => (a.t.data.due || '9999') < (b.t.data.due || '9999') ? -1 : 1);
+  const s = SET(), R = readiness();
+  const total = R.st.reduce((a, x) => a + x.n, 0), totalDone = R.st.reduce((a, x) => a + x.done, 0);
+  const open = phasesOf(1).flatMap(p => kids(p.id, 'task').filter(t => !t.done));
+  open.sort((a, b) => (a.data.due || '9999') < (b.data.due || '9999') ? -1 : 1);
   const rem = byKind('reminder').filter(r => r.data.date && daysUntil(r.data.date) >= -7).sort((a, b) => a.data.date < b.data.date ? -1 : 1).slice(0, 3);
-  const upNext = open.slice(0, 5).map(({ t, p }) => {
-    const late = t.data.due && t.data.due < TODAY;
-    return rowWrap(t, `${checkBtn(t)}${tiOnly(t.title, lateDot(t.data.due, t.done))}<span class="who ${esc(t.data.who)}">${esc(t.data.who || 'Both')}</span>`);
-  }).join('');
+  const upNext = open.slice(0, 5).map(t => rowWrap(t, `${checkBtn(t)}${tiOnly(t.title, lateDot(t.data.due, t.done))}<span class="who ${esc(t.data.who)}">${esc(t.data.who || 'Both')}</span>`)).join('');
   const renos = byKind('reno');
   const air = byKind('asset').find(a => a.data.type === 'airbnb');
   const airNet = air ? sums(entries(air.id).filter(e => inPeriod(e, 'month'))).net : 0;
   const startup = startupSpent();
   return `
-  <div class="top"><div class="t"><span class="eyebrow">Prep in Florida</span><h1>${title}</h1></div>
+  <div class="top"><div class="t"><span class="eyebrow">Prep in Florida</span><h1>Road to Launch</h1></div>
     <button class="btn icon" data-act="settings" aria-label="Settings">${ic('gear')}</button></div>
   ${board('home', [
-    ['progress', secH('Progress') + `<div class="card">
-      <div style="display:flex;align-items:baseline;gap:10px"><span class="num" style="font-size:40px;font-family:var(--serif)">${st.pct}%</span><span class="muted">${st.done} of ${st.ts.length} tasks done</span></div>
-      ${roadStrip(tl)}
+    ['progress', secH('Launch readiness') + `<div class="card">
+      <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><span class="num" style="font-size:40px;font-family:var(--serif)">${R.pct}%</span><span class="muted">ready to roll · ${totalDone} of ${total} done</span></div>
+      ${rvTrack(R.pct)}
       <button class="link" data-act="settings" style="text-align:left">Target launch: <b style="color:var(--text)">${esc(s.launchLabel || 'Not set')}</b> <span class="dim">· flexible</span></button>
     </div>`, true],
+    ['cats', secH('Categories', '<span class="small dim">in any order</span>') + `<div class="grid2">${R.st.map(catTile).join('') || '<div class="card empty">No categories yet.</div>'}</div>`],
     ['upnext', secH('Up next', '<button class="link" data-act="tab" data-v="tasks">See all</button>') + `<div class="card flush list">${upNext || '<div class="empty">Nothing open. Nice work.</div>'}${rem.map(r => rowWrap(r, `<span class="bubble">${ic('bell', 16)}</span>${tiOnly(r.title)}<span class="meta">${shortD(r.data.date)}</span>`)).join('')}</div>`],
     ['glance', secH('At a glance') + `<div class="grid2">
         <button class="stat" data-act="settings"><span class="l">Truck lease ends</span><span class="v">${s.truckLeaseEnd ? fmtMY(s.truckLeaseEnd) : 'Set date'}</span><span class="l">${s.truckLeaseEnd ? daysUntil(s.truckLeaseEnd) + ' days' : ''}</span></button>
@@ -339,29 +380,81 @@ function startupSpent() {
   return t;
 }
 
+function rigNote(c) {
+  const k = c.data.key; if (k !== 'rv' && k !== 'truck') return '';
+  const m = byKind('maint').filter(x => (x.data.vehicle || 'RV') === (k === 'rv' ? 'RV' : 'Truck'));
+  const parts = k === 'rv' ? [[byKind('reno'), 'reno projects'], [byKind('solarstep'), 'solar steps'], [m, 'RV maintenance']] : [[m, 'truck maintenance']];
+  const txt = parts.filter(([l]) => l.length).map(([l, n]) => `${l.filter(x => x.done).length}/${l.length} ${n}`).join(', ');
+  return txt ? `<button class="rignote" data-act="tab" data-v="rig">${ic('rig', 14)}<span>Also counts ${txt} from the Rig tab</span></button>` : '';
+}
+function viewShop() {
+  const places = shopPlaces(); const f = S.shopFor || 'All';
+  const mine = byKind('shop').filter(x => f === 'All' || x.data.for === f);
+  const open = mine.filter(x => !x.done), got = mine.filter(x => x.done);
+  const est = open.reduce((t, x) => t + num(x.data.est) * (num(x.data.qty) || 1), 0);
+  const paid = got.reduce((t, x) => t + num(x.data.paid), 0);
+  const row = x => rowWrap(x, `${checkBtn(x)}${tiOnly(x.title + (num(x.data.qty) > 1 ? ` ×${num(x.data.qty)}` : ''))}${f === 'All' ? `<span class="vtag">${esc(placeName(get(x.data.for)))}</span>` : ''}<span class="amt">${money(x.done ? num(x.data.paid) : num(x.data.est) * (num(x.data.qty) || 1))}</span>`, { grip: true, cls: x.done ? 'done' : '' });
+  return `
+  <div class="chips">${[['All', 'All'], ...places.map(a => [a.id, placeName(a)])].map(([v, l]) => `<button class="chip ${f === v ? 'on' : ''}" data-act="shopfor" data-v="${v}">${esc(l)}</button>`).join('')}</div>
+  <div class="grid2"><div class="stat"><span class="l">Still to buy</span><span class="v">${money(est)}</span><span class="l">${open.length} item${open.length === 1 ? '' : 's'}, estimated</span></div><div class="stat"><span class="l">Bought</span><span class="v">${money(paid)}</span><span class="l">added to Money</span></div></div>
+  <div class="card flush"><div class="list" data-sort="shop">${open.map(row).join('') || '<div class="empty">Nothing on the list.</div>'}</div>${addRow('Add to the list', 'new', `data-kind="shop"`)}</div>
+  ${got.length ? secH('Bought', '<span class="small dim">uncheck to undo the expense</span>') + `<div class="card flush"><div class="list" data-sort="shop">${got.map(row).join('')}</div></div>` : ''}
+  <span class="small dim">Check an item off when you buy it. You'll enter what it really cost and it goes into that place's expenses on the Money tab.</span>`;
+}
+function openBought(it) {
+  const a = get(it.data.for); const guess = num(it.data.est) * (num(it.data.qty) || 1);
+  const s = $('sheet'); s.hidden = false; SHEET = { bought: it.id };
+  s.innerHTML = `<div class="scrim" data-act="closesheet"><form class="sheet" id="boughtForm" role="dialog" aria-label="Bought"><div class="hd"><button type="button" class="link" data-act="closesheet">Cancel</button><h2>Bought it</h2><button class="link" type="submit">Save</button></div>
+  <h3 class="dtitle">${esc(it.title)}</h3>
+  <div class="fld"><label for="bpaid">What did it really cost? ($)</label><input class="in" id="bpaid" type="number" inputmode="decimal" step="0.01" value="${guess || ''}"></div>
+  <div class="fld"><label for="bdate">Date</label><input class="in" id="bdate" type="date" value="${TODAY}"></div>
+  <button class="btn acc" type="submit">${a ? `Add to ${esc(placeName(a))} expenses` : 'Check it off'}</button>
+  ${a ? '<button type="button" class="btn" data-act="boughtnoexp">Just check it off (no expense)</button>' : ''}</form></div>`;
+  setTimeout(() => { const el = $('bpaid'); if (el) { el.focus(); el.select(); } }, 50);
+}
+function finishBought(withExp) {
+  const it = get(SHEET.bought); if (!it) return closeSheet(); const a = get(it.data.for);
+  const paid = num($('bpaid').value), date = $('bdate').value || TODAY; closeSheet();
+  let entry = '';
+  if (withExp && a && paid) entry = add('entry', { parent_id: a.id, title: it.title, data: { type: 'expense', amount: paid, date, category: 'Shopping', notes: 'From the shopping list' } }).id;
+  upd(it.id, { done: true, data: { paid, entry, bought: date } });
+  toast(entry ? `Added ${money(paid)} to ${placeName(a)}` : 'Checked off');
+}
+function unBuy(it) {
+  const e = it.data.entry && get(it.data.entry);
+  if (e) { S.items.delete(e.id); DB.remove([e.id]); }
+  upd(it.id, { done: false, data: { entry: '', paid: '' } });
+  toast(e ? 'Unchecked and the expense was removed' : 'Unchecked');
+}
 function viewTasks() {
-  const tl = 1, ph = phasesOf(tl), em = S.editMode;
+  const seg = `<div class="seg"><button class="${S.tseg !== 'shop' ? 'on' : ''}" data-act="tseg" data-v="todo">To do</button><button class="${S.tseg === 'shop' ? 'on' : ''}" data-act="tseg" data-v="shop">Shopping list</button></div>`;
+  if (S.tseg === 'shop') return `<div class="top"><div class="t"><span class="eyebrow">For the houses, the RV and the truck</span><h1>Tasks</h1></div></div>${seg}${viewShop()}`;
+  const ph = phasesOf(1), em = S.editMode, col = lsGet('rr-collapsed') || [];
   const show = t => (S.who === 'All' || (t.data.who || 'Both') === S.who) && !(S.hideDone && t.done);
-  const cards = ph.map((p, i) => {
-    const ts = kids(p.id, 'task'); const done = ts.filter(t => t.done).length;
-    return `<div class="card flush phase" data-id="${p.id}">
-      <div style="display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--div)">
-        <span class="bubble num1">${i + 1}</span>
-        <button data-act="edit" data-id="${p.id}" style="flex:1;text-align:left;background:none;border:0;color:var(--text);font-family:var(--serif);font-size:18px;font-weight:700;padding:4px 0">${esc(p.title)}</button>
-        <span class="muted small">${done} / ${ts.length}</span>
-        ${em ? `<button class="btn sm danger" data-act="del" data-id="${p.id}">Delete</button>` : ''}<span class="tgrip pgrip" aria-label="Drag to move this phase">${ic('grip', 18, 2)}</span>
+  const cards = ph.map(p => {
+    const ts = kids(p.id, 'task'); const st = catStat(p); const m = catMeta(p); const shut = col.includes(p.id);
+    return `<div class="card flush phase ${shut ? 'shut' : ''}" data-id="${p.id}" style="--cc:${m.color}">
+      <div class="phead" data-act="${em ? 'edit' : 'collapse'}" data-id="${p.id}" role="button" aria-expanded="${!shut}">
+        <span class="bubble cb">${ic(m.icon, 16)}</span>
+        <span class="pt"><span class="pn">${esc(p.title)}</span><span class="bar thin"><i style="width:${st.pct}%"></i></span></span>
+        <span class="muted small pcount">${st.pct}%</span>
+        ${em ? `<button class="btn sm danger" data-act="del" data-id="${p.id}">Delete</button>` : `<span class="chev">${ic('chev', 18, 2.2)}</span>`}<span class="tgrip pgrip" aria-label="Drag to move this category">${ic('grip', 18, 2)}</span>
       </div>
+      <div class="pbody">
       <div class="list tasklist" data-sort="task" data-parent="${p.id}">${ts.filter(show).map(t => rowWrap(t, `${checkBtn(t)}${tiOnly(t.title, lateDot(t.data.due, t.done))}<span class="who ${esc(t.data.who)}">${esc(t.data.who || 'Both')}</span>`, { grip: true, cls: t.done ? 'done' : '' })).join('')}</div>
       ${addRow('Add a task to ' + p.title, 'new', `data-kind="task" data-parent="${p.id}"`)}
+      ${rigNote(p)}
+      </div>
     </div>`;
   }).join('');
   return `
-  <div class="top"><div class="t"><span class="eyebrow">Drag the dots to move things. Swipe left to edit or delete.</span><h1>Tasks</h1></div>
+  <div class="top"><div class="t"><span class="eyebrow">Tap a category to open or close it.</span><h1>Tasks</h1></div>
     <button class="btn ${em ? 'acc' : ''}" data-act="editmode">${em ? 'Done' : 'Edit'}</button></div>
-  <div class="chips">${['All', 'Tyler', 'Taylor', 'Both'].map(w => `<button class="chip ${S.who === w ? 'on' : ''}" data-act="who" data-v="${w}">${w}</button>`).join('')}<button class="chip ${S.hideDone ? 'on' : ''}" data-act="hidedone">Hide done</button></div>
-  ${em ? '<div class="banner" style="background:rgba(169,194,133,.14);border-color:rgba(169,194,133,.4);color:#D5E6BC">Edit mode: tap a phase name to rename it, delete phases, or drag a task onto another phase to move it.</div>' : ''}
-  <div class="phases" data-sort="phase" style="display:flex;flex-direction:column;gap:14px">${cards || '<div class="card empty">No phases yet.</div>'}</div>
-  <button class="btn" data-act="new" data-kind="phase" data-tl="${tl}">${ic('plus', 16, 2.2)}Add a phase</button>`;
+  ${seg}
+  <div class="chips">${['All', 'Tyler', 'Taylor', 'Both'].map(w => `<button class="chip ${S.who === w ? 'on' : ''}" data-act="who" data-v="${w}">${w}</button>`).join('')}<button class="chip ${S.hideDone ? 'on' : ''}" data-act="hidedone">Hide done</button>${col.length ? '<button class="chip" data-act="openall">Open all</button>' : '<button class="chip" data-act="closeall">Close all</button>'}</div>
+  ${em ? '<div class="banner" style="background:rgba(169,194,133,.14);border-color:rgba(169,194,133,.4);color:#D5E6BC">Edit mode: tap a category to rename it, delete categories, or drag a task onto another category to move it.</div>' : ''}
+  <div class="phases" data-sort="phase" style="display:flex;flex-direction:column;gap:14px">${cards || '<div class="card empty">No categories yet.</div>'}</div>
+  <button class="btn" data-act="new" data-kind="phase">${ic('plus', 16, 2.2)}Add a category</button>`;
 }
 
 function assetIcon(a) { return ic({ airbnb: 'house', rental: 'house', rv: 'trailer', truck: 'truck', boat: 'boat' }[a.data.type] || 'box'); }
@@ -454,7 +547,7 @@ function viewRig() {
     ['loads', secH('What we run each day') + `<div class="card flush">${list(byKind('load'), l => `${tiOnly(l.title)}<span class="amt">${(num(l.data.watts) * num(l.data.hours) / 1000).toFixed(2)} kWh</span>`, 'load')}${addRow('Add a device', 'new', 'data-kind="load"')}</div>`],
     ['steps', secH('DIY install steps') + `<div class="card flush">${list(steps, x => `${checkBtn(x)}${tiOnly(x.title)}`, 'solarstep')}${addRow('Add a step', 'new', 'data-kind="solarstep"')}</div>`],
     ['reno', secH('Renovation', `<span class="small dim">${renos.filter(r => r.done).length}/${renos.length} · ${kmoney(renoSpent)} of ${kmoney(renoBud)}</span>`) + `<div class="card flush">${list(renos, r => `${checkBtn(r)}${tiOnly(r.title)}${r.data.status === 'In progress' ? '<span class="pill no">In progress</span>' : ''}`, 'reno')}${addRow('Add a reno project', 'new', 'data-kind="reno"')}</div>`],
-    ['maint', secH('Maintenance') + `<div class="card flush">${list(maint, m => { return `${checkBtn(m)}${tiOnly(m.title, lateDot(m.data.due, m.done))}<span class="meta ${m.data.due && m.data.due < TODAY && !m.done ? 'bad' : ''}">${shortD(m.data.due)}</span>`; }, 'maint')}${addRow('Add maintenance', 'new', 'data-kind="maint"')}</div>`],
+    ['maint', secH('Maintenance') + `<div class="card flush">${list(maint, m => { return `${checkBtn(m)}${tiOnly(m.title, lateDot(m.data.due, m.done))}<span class="vtag">${esc(m.data.vehicle || 'RV')}</span><span class="meta ${m.data.due && m.data.due < TODAY && !m.done ? 'bad' : ''}">${shortD(m.data.due)}</span>`; }, 'maint')}${addRow('Add maintenance', 'new', 'data-kind="maint"')}</div>`],
   ])}`;
 }
 
@@ -519,10 +612,11 @@ function fmtVal(it, f) {
   if (type === 'number' && it.kind === 'load' && /hours/i.test(label) && v !== '') return v + ' h';
   return v ?? '';
 }
-const DONE_KINDS = { task: ['Mark done', 'Done'], reno: ['Mark done', 'Done'], solar: ['Mark bought', 'Bought'], solarstep: ['Mark done', 'Done'], maint: ['Mark done', 'Done'] };
+const DONE_KINDS = { shop: ['Mark bought', 'Bought'], task: ['Mark done', 'Done'], reno: ['Mark done', 'Done'], solar: ['Mark bought', 'Bought'], solarstep: ['Mark done', 'Done'], maint: ['Mark done', 'Done'] };
 function openDetail(it) {
   const F = FORMS[it.kind]; if (!F) return openForm(it.kind, it);
   const rows = F.f.filter(f => f[0] !== 'title' && f[0] !== 'done' && !/^data\.notes?$/.test(f[0])).map(f => [f[1].replace(/ \(.*?\)$/, '').replace(/\?$/, ''), fmtVal(it, f)]).filter(x => x[1] !== '' && x[1] != null);
+  if (it.kind === 'shop' && it.done) rows.push(['Paid', money(num(it.data.paid)) + (it.data.entry ? ' · in Money' : '')]);
   if (it.kind === 'load') rows.push(['Per day', (num(it.data.watts) * num(it.data.hours) / 1000).toFixed(2) + ' kWh']);
   const notes = it.data.notes ?? it.data.note ?? '';
   const dn = DONE_KINDS[it.kind];
@@ -541,8 +635,8 @@ function openDetail(it) {
 const WHO = ['Tyler', 'Taylor', 'Both'];
 function phaseOpts() { return phasesOf(1).map(p => [p.id, p.title]); }
 const FORMS = {
-  task: { name: 'Task', f: [['title', 'What needs doing?', 'text'], ['parent_id', 'Phase', 'select', phaseOpts], ['data.who', 'Who', 'chips', WHO], ['data.due', 'Due', 'date'], ['data.notes', 'Notes (optional)', 'textarea']] },
-  phase: { name: 'Phase', f: [['title', 'Phase name', 'text']] },
+  task: { name: 'Task', f: [['title', 'What needs doing?', 'text'], ['parent_id', 'Category', 'select', phaseOpts], ['data.who', 'Who', 'chips', WHO], ['data.due', 'Due', 'date'], ['data.notes', 'Notes (optional)', 'textarea']] },
+  phase: { name: 'Category', f: [['title', 'Category name', 'text']] },
   entry: { name: 'Income or expense', f: [['data.type', 'Type', 'chips', [['expense', 'Expense'], ['income', 'Income']]], ['title', 'Description', 'text'], ['data.amount', 'Amount ($)', 'number'], ['parent_id', 'Which asset', 'select', () => byKind('asset').map(a => [a.id, a.title])], ['data.category', 'Category', 'cat'], ['data.date', 'Date', 'date'], ['data.notes', 'Notes', 'textarea']] },
   asset: { name: 'Asset', f: [['title', 'Name', 'text'], ['data.subtitle', 'Short description', 'text'], ['data.group', 'Section', 'select', () => [['property', 'Properties'], ['move', 'The move'], ['other', 'Other assets']]], ['data.type', 'Kind', 'select', () => [['airbnb', 'Airbnb'], ['rental', 'Long-term rental'], ['rv', '5th wheel'], ['truck', 'Truck'], ['boat', 'Boat'], ['other', 'Other']]]] },
   reno: { name: 'Reno project', f: [['title', 'Project', 'text'], ['data.status', 'Status', 'chips', ['Next', 'In progress', 'Done']], ['data.budget', 'Budget ($)', 'number'], ['data.spent', 'Spent so far ($)', 'number'], ['data.notes', 'Notes', 'textarea']] },
@@ -550,9 +644,10 @@ const FORMS = {
   solar: { name: 'Solar part', f: [['title', 'Part', 'text'], ['data.qty', 'How many', 'number'], ['data.watts', 'Watts each (panels)', 'number'], ['data.ah', 'Amp-hours each (batteries)', 'number'], ['data.cost', 'Total cost ($)', 'number'], ['done', 'Bought', 'toggle'], ['data.notes', 'Notes', 'textarea']] },
   load: { name: 'Device', f: [['title', 'Device', 'text'], ['data.watts', 'Watts', 'number'], ['data.hours', 'Hours per day', 'number'], ['data.notes', 'Notes', 'textarea']] },
   solarstep: { name: 'Install step', f: [['title', 'Step', 'text'], ['done', 'Done', 'toggle'], ['data.notes', 'Notes', 'textarea']] },
-  maint: { name: 'Maintenance', f: [['title', 'What', 'text'], ['data.due', 'Due', 'date'], ['data.notes', 'Notes', 'textarea']] },
+  shop: { name: 'Shopping item', f: [['title', 'What to buy', 'text'], ['data.for', 'For', 'select', () => shopPlaces().map(a => [a.id, placeName(a)])], ['data.qty', 'How many', 'number'], ['data.est', 'Estimated price each ($)', 'number'], ['data.notes', 'Notes', 'textarea']] },
+  maint: { name: 'Maintenance', f: [['title', 'What', 'text'], ['data.vehicle', 'For', 'chips', ['Truck', 'RV']], ['data.due', 'Due', 'date'], ['data.notes', 'Notes', 'textarea']] },
 };
-const ADDABLE = [['task', 'Task', 'tasks'], ['entry', 'Expense', 'dollar'], ['reno', 'Reno project', 'wrench'], ['reminder', 'Reminder', 'bell'], ['phase', 'Phase', 'flag'], ['asset', 'Asset', 'layers'], ['solar', 'Solar part', 'sun'], ['load', 'Device', 'bolt'], ['maint', 'Maintenance', 'rig']];
+const ADDABLE = [['task', 'Task', 'tasks'], ['shop', 'Shopping item', 'box'], ['entry', 'Expense', 'dollar'], ['reno', 'Reno project', 'wrench'], ['reminder', 'Reminder', 'bell'], ['phase', 'Category', 'flag'], ['asset', 'Asset', 'layers'], ['solar', 'Solar part', 'sun'], ['load', 'Device', 'bolt'], ['maint', 'Maintenance', 'rig']];
 
 function getPath(it, p) { if (p.startsWith('data.')) return (it.data || {})[p.slice(5)]; return it[p]; }
 let SHEET = null;
@@ -570,6 +665,8 @@ function openForm(kind, item, ctx = {}) {
   if (!item) { // sensible defaults
     if (kind === 'task') { it.data.who = 'Both'; it.parent_id = ctx.parent || (phasesOf(1)[0] || byKind('phase')[0] || {}).id; }
     if (kind === 'phase') it.data.timeline = 1;
+    if (kind === 'maint') it.data.vehicle = 'RV';
+    if (kind === 'shop') { it.data.qty = 1; const f = S.shopFor && S.shopFor !== 'All' ? S.shopFor : (shopPlaces()[0] || {}).id; it.data.for = f; }
     if (kind === 'entry') { it.data.type = 'expense'; it.data.date = TODAY; it.parent_id = ctx.parent || (S.view && S.view.t === 'asset' ? S.view.id : (byKind('asset')[0] || {}).id); }
     if (kind === 'reno') it.data.status = 'Next';
     if (kind === 'reminder') { it.data.who = 'Both'; it.data.date = addDays(7); }
@@ -655,7 +752,14 @@ document.addEventListener('click', e => {
     case 'who': S.who = d.v; render(); break;
     case 'hidedone': S.hideDone = !S.hideDone; render(); break;
     case 'editmode': S.editMode = !S.editMode; render(); break;
-    case 'toggle': { e.stopPropagation(); const it = get(d.id); const patch = { done: !it.done }; if (it.kind === 'reno') patch.data = { status: !it.done ? 'Done' : 'Next' }; upd(d.id, patch); if (SHEET && SHEET.detail === d.id) openDetail(get(d.id)); break; }
+    case 'collapse': { if (e.target.closest('.tgrip,.btn')) return; const c = lsGet('rr-collapsed') || []; const i = c.indexOf(d.id); if (i >= 0) c.splice(i, 1); else c.push(d.id); lsSet('rr-collapsed', c); render(); break; }
+    case 'tseg': S.tseg = d.v; lsSet('rr-tseg', d.v); S.editMode = false; render(); break;
+    case 'shopfor': S.shopFor = d.v; render(); break;
+    case 'boughtnoexp': finishBought(false); break;
+    case 'openall': lsSet('rr-collapsed', []); render(); break;
+    case 'closeall': lsSet('rr-collapsed', phasesOf(1).map(p => p.id)); render(); break;
+    case 'gocat': { lsSet('rr-collapsed', (lsGet('rr-collapsed') || []).filter(x => x !== d.id)); S.tab = 'tasks'; S.view = null; lsSet('rr-tab', 'tasks'); closeSwipes(); render(); const el = document.querySelector(`.phase[data-id="${d.id}"]`); if (el) el.scrollIntoView({ block: 'start' }); break; }
+    case 'toggle': { e.stopPropagation(); const it = get(d.id); if (it.kind === 'shop') { if (it.done) { unBuy(it); if (SHEET && SHEET.detail === d.id) openDetail(get(d.id)); } else openBought(it); break; } const patch = { done: !it.done }; if (it.kind === 'reno') patch.data = { status: !it.done ? 'Done' : 'Next' }; upd(d.id, patch); if (SHEET && SHEET.detail === d.id) openDetail(get(d.id)); break; }
     case 'edit': { if (e.target.closest('.check,.grip,a,.btn.sm,.pill')) return; const it = get(d.id); if (it) { closeSwipes(); if (t.classList.contains('row') && FORMS[it.kind] && it.kind !== 'phase') openDetail(it); else openForm(it.kind, it); } break; }
     case 'editform': { const it = get(d.id); if (it) openForm(it.kind, it); break; }
     case 'del': { const it = get(d.id); if (!it) return; closeSheet(); closeSwipes(); const n = descendants(d.id).length; if (n && !confirmDelete(it, n)) return; del(d.id, (FORMS[it.kind] || {}).name); break; }
@@ -683,6 +787,7 @@ document.addEventListener('click', e => { const c = e.target.closest('[data-chip
 document.addEventListener('submit', async e => {
   e.preventDefault();
   if (e.target.id === 'itemForm') return saveForm();
+  if (e.target.id === 'boughtForm') return finishBought(true);
   if (e.target.id === 'fieldForm') {
     const i = +e.target.dataset.i; const k = $('fk').value.trim(), v = $('fv').value.trim(); if (!k) return toast('Give the field a label');
     const a = get(S.view.id); const fs = [...(a.data.fields || [])]; if (i >= 0) fs[i] = { k, v }; else fs.push({ k, v }); closeSheet(); upd(a.id, { data: { fields: fs } }); return;
@@ -811,6 +916,15 @@ async function loadAll() {
   try {
     const rows = await DB.load(); S.items.clear(); rows.forEach(r => S.items.set(r.id, r));
     if (!rows.length && ENV === 'test') { const seed = seedRows(); seed.forEach(r => S.items.set(r.id, r)); await DB.insert(seed); }
+    await ensureCats();
+    for (const x of all()) { // Tampa house is now called Adelia
+      const t = x.title.replace(/Tampa house/g, 'Adelia'); const n = x.data && typeof x.data.notes === 'string' ? x.data.notes.replace(/Tampa house/g, 'Adelia') : null;
+      if (t !== x.title || (n != null && n !== x.data.notes)) { const p = { title: t }; if (x.kind === 'asset' && x.data.subtitle === 'Long-term rental') x.data.subtitle = 'Long-term rental, Tampa'; if (n != null) x.data.notes = n; p.data = x.data; x.title = t; await DB.update(x.id, p); }
+    }
+    if (ENV === 'test' && !byKind('shop').length && settings().id && !SET().shopSeeded) {
+      const rows = shopSeed(type => (byKind('asset').find(a => a.data.type === type) || {}).id).map(([title, data], i) => ({ id: uid(), env: ENV, kind: 'shop', parent_id: null, position: i + 1, title, done: false, data }));
+      rows.forEach(r => S.items.set(r.id, r)); await DB.insert(rows); const st = settings(); st.data.shopSeeded = true; await DB.update(st.id, { data: st.data });
+    }
     if (!settings().id) { const r = { id: uid(), env: ENV, kind: 'meta', parent_id: null, position: 1, title: 'settings', done: false, data: { launchLabel: 'Flexible', startupBudget: 15000, sunHours: 4.5, mpg: 10, fuelPrice: 3.6 } }; S.items.set(r.id, r); DB.insert([r]); }
   } catch (err) { toast('Could not load: ' + (err.message || err)); }
   S.ready = true; render(); subscribe();
