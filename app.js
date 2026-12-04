@@ -285,7 +285,7 @@ function render() {
   if (!S.ready) return;
   const app = $('app'); const key = S.tab + '|' + (S.view ? S.view.t + S.view.id : ''); const keep = app.dataset.k === key ? app.scrollTop : 0;
   let h = '';
-  if (sb && !S.user) h = viewLogin();
+  if (sb && (!S.user || S.authMode === 'newpass')) h = viewLogin();
   else if (sb && !S.member) h = viewJoin();
   else if (S.view && S.view.t === 'asset') h = viewAsset();
   else if (S.view && S.view.t === 'trip') h = viewTrip();
@@ -595,12 +595,20 @@ function viewSettings() {
 }
 
 function viewLogin() {
-  return `<div class="login"><h1>Road Ready</h1><span class="muted">Sign in with your 75 Hard email and password.</span>
+  const m = S.authMode || 'in';
+  if (m === 'newpass') return `<div class="login"><h1>New password</h1><span class="muted">Pick a new password for ${esc(S.user ? S.user.email : 'your account')}.</span>
+  <form id="newPassForm" class="card" style="display:flex;flex-direction:column;gap:12px">
+    <div class="fld"><label for="npass">New password</label><input class="in" id="npass" type="password" autocomplete="new-password" minlength="6" required></div>
+    <button class="btn acc" type="submit">Save password</button></form></div>`;
+  const up = m === 'up';
+  return `<div class="login"><h1>Road Ready</h1><span class="muted">${up ? 'Create your login. Use the same email and password as 75 Hard if you like.' : 'Sign in with your email and password (same as 75 Hard).'}</span>
   <form id="loginForm" class="card" style="display:flex;flex-direction:column;gap:12px">
     <div class="fld"><label for="lemail">Email</label><input class="in" id="lemail" type="email" autocomplete="email" required></div>
-    <div class="fld"><label for="lpass">Password</label><input class="in" id="lpass" type="password" autocomplete="current-password" required></div>
-    <button class="btn acc" type="submit">Sign in</button>
-  </form></div>`;
+    <div class="fld"><label for="lpass">Password</label><input class="in" id="lpass" type="password" autocomplete="${up ? 'new-password' : 'current-password'}" minlength="6" required></div>
+    <button class="btn acc" type="submit">${up ? 'Create account' : 'Sign in'}</button>
+  </form>
+  <button class="link" data-act="authmode" data-v="${up ? 'in' : 'up'}">${up ? 'Already have a login? Sign in' : 'New here? Create an account'}</button>
+  ${up ? '' : '<button class="link" data-act="forgot">Forgot password?</button>'}</div>`;
 }
 function viewJoin() {
   return `<div class="login"><h1>Join the family plan</h1><span class="muted">Enter the household code once. After that this account is in.</span>
@@ -756,6 +764,8 @@ document.addEventListener('click', e => {
     case 'pickplace': { const x = S._geo[+d.i]; const name = x.display_name.split(', ').slice(0, 2).join(', '); SHEET.place = { place: name, lat: +x.lat, lng: +x.lon }; const inp = document.querySelector('[data-place]'); inp.value = name; $('placeres').innerHTML = ''; $('placenote').textContent = 'On the map ✓'; break; }
     case 'reseed': reseed(); break;
     case 'signout': if (sb) sb.auth.signOut(); break;
+    case 'authmode': S.authMode = d.v; render(); break;
+    case 'forgot': { const em = ($('lemail') || {}).value; if (!em || !em.includes('@')) return toast('Type your email first'); sb.auth.resetPasswordForEmail(em.trim(), { redirectTo: location.origin + location.pathname }).then(({ error }) => toast(error ? error.message : 'Check your email for a reset link')); break; }
   }
 });
 function confirmDelete(it, n) { return window.confirm(`Delete "${it.title}" and the ${n} item${n > 1 ? 's' : ''} inside it? You can undo right after.`); }
@@ -768,8 +778,20 @@ document.addEventListener('submit', async e => {
     const a = get(S.view.id); const fs = [...(a.data.fields || [])]; if (i >= 0) fs[i] = { k, v }; else fs.push({ k, v }); closeSheet(); upd(a.id, { data: { fields: fs } }); return;
   }
   if (e.target.id === 'loginForm') {
-    const { data, error } = await sb.auth.signInWithPassword({ email: $('lemail').value.trim(), password: $('lpass').value });
+    const email = $('lemail').value.trim(), password = $('lpass').value;
+    if (S.authMode === 'up') {
+      const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname } });
+      if (error) return toast(error.message);
+      if (!data.session) { S.authMode = 'in'; render(); return toast('Check your email to confirm, then sign in here.'); }
+      return afterLogin(data.session);
+    }
+    const { data, error } = await sb.auth.signInWithPassword({ email, password });
     if (error) return toast(error.message); await afterLogin(data.session);
+  }
+  if (e.target.id === 'newPassForm') {
+    const { error } = await sb.auth.updateUser({ password: $('npass').value });
+    if (error) return toast(error.message);
+    S.authMode = 'in'; toast('Password saved'); const { data } = await sb.auth.getSession(); if (data.session) await afterLogin(data.session); else render();
   }
   if (e.target.id === 'joinForm') {
     const { data, error } = await sb.rpc('rr_join', { code: $('jcode').value, display_name: $('jname').value });
@@ -876,7 +898,7 @@ $('fab').innerHTML = ic('plus', 26, 2.4); $('fab').onclick = openPicker;
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
 (async () => {
   if (sb) {
-    sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') { S.user = null; S.member = false; S.items.clear(); if (chan) { sb.removeChannel(chan); chan = null; } S.ready = true; render(); } });
+    sb.auth.onAuthStateChange((ev, session) => { if (ev === 'PASSWORD_RECOVERY') { S.user = session && session.user; S.member = false; S.authMode = 'newpass'; S.ready = true; render(); return; } if (ev === 'SIGNED_OUT') { S.user = null; S.member = false; S.items.clear(); if (chan) { sb.removeChannel(chan); chan = null; } S.ready = true; render(); } });
     const { data } = await sb.auth.getSession();
     if (data.session) await afterLogin(data.session); else { S.ready = true; render(); }
   } else await loadAll();
