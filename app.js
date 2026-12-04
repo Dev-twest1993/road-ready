@@ -54,7 +54,17 @@ const I = {
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
 };
 const ic = (n, s = 20, w = 1.8) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n] || ''}</svg>`;
-const RVSVG = `<svg width="52" height="36" viewBox="0 0 52 36" aria-hidden="true"><rect x="2" y="4" width="34" height="20" rx="4" fill="#F7EDE1" stroke="#1E1208" stroke-width="2"/><rect x="7" y="9" width="8" height="6" rx="1.5" fill="#7FB7C9" stroke="#1E1208" stroke-width="1.5"/><rect x="19" y="9" width="7" height="12" rx="1.5" fill="#A9C285" stroke="#1E1208" stroke-width="1.5"/><path d="M36 12h6l6 7v5H36z" fill="#E3A65E" stroke="#1E1208" stroke-width="2"/><rect x="39" y="14" width="4" height="4" fill="#7FB7C9"/><circle cx="12" cy="27" r="4.5" fill="#1E1208" stroke="#C9B29B" stroke-width="2"/><circle cx="44" cy="27" r="4.5" fill="#1E1208" stroke="#C9B29B" stroke-width="2"/></svg>`;
+const RVSVG = `<svg width="72" height="34" viewBox="0 0 84 40" aria-hidden="true"><g stroke="#1E1208" stroke-width="2" stroke-linejoin="round">
+<path d="M3 13 Q3 9 7 9 H46 Q54 4 60 6 Q64 7 64 12 V20 H49 V31 H6 Q3 31 3 28 Z" fill="#F7EDE1"/>
+<path d="M4 22 H48" stroke="#A9C285" stroke-width="3"/>
+<path d="M51 9 Q57 7 61 10 V14 H51 Z" fill="#7FB7C9" stroke-width="1.5"/>
+<rect x="9" y="13" width="9" height="6" rx="1.5" fill="#7FB7C9" stroke-width="1.5"/><rect x="31" y="13" width="7" height="5" rx="1.5" fill="#7FB7C9" stroke-width="1.5"/>
+<rect x="22" y="13" width="6" height="16" rx="1" fill="#E3A65E" stroke-width="1.5"/>
+<rect x="55" y="20" width="3" height="5" fill="#1E1208"/>
+<path d="M50 25 H64 V18 Q64 15 67 15 H74 L80 22 V31 H50 Z" fill="#E3A65E"/>
+<path d="M67 17 H73 L77 22 H67 Z" fill="#7FB7C9" stroke-width="1.5"/>
+<circle cx="14" cy="32" r="4.5" fill="#1E1208" stroke="#C9B29B"/><circle cx="24" cy="32" r="4.5" fill="#1E1208" stroke="#C9B29B"/>
+<circle cx="57" cy="32" r="4.5" fill="#1E1208" stroke="#C9B29B"/><circle cx="74" cy="32" r="4.5" fill="#1E1208" stroke="#C9B29B"/></g></svg>`;
 
 // ---------- state ----------
 const S = {
@@ -299,6 +309,16 @@ function render() {
   wireSortables(); if (S.view && S.view.t === 'trip') drawMap();
 }
 
+
+// ---------- movable sections (drag the dots on a section header) ----------
+const TGRIP = `<span class="tgrip" aria-label="Drag to move this section">${ic('grip', 18, 2)}</span>`;
+const secH = (label, right = '') => `<div class="sec"><span class="sl">${label}</span><span class="sp"></span>${right}${TGRIP}</div>`;
+function layoutOrder(screen, ids) { let o = lsGet('rr-layout-' + screen); if (!Array.isArray(o)) o = []; o = o.filter(k => ids.includes(k)); for (const k of ids) if (!o.includes(k)) o.push(k); return o; }
+function board(screen, blocks) {
+  blocks = blocks.filter(b => b && b[1]); const map = Object.fromEntries(blocks.map(b => [b[0], b]));
+  return `<div class="board" data-board="${screen}">${layoutOrder(screen, blocks.map(b => b[0])).map(id => `<section class="dtile ${map[id][2] ? 'full' : ''}" data-tile="${id}">${map[id][1]}</section>`).join('')}</div>`;
+}
+
 // row markup helpers
 function rowWrap(it, inner, { grip = false, cls = '' } = {}) {
   return `<div class="rowwrap" data-id="${it.id}"><div class="acts"><button class="e" data-act="edit" data-id="${it.id}">Edit</button><button class="d" data-act="del" data-id="${it.id}">Delete</button></div><div class="row ${cls}" data-act="edit" data-id="${it.id}">${grip ? `<span class="grip" aria-label="Drag to reorder">${ic('grip', 18, 2)}</span>` : ''}${inner}</div></div>`;
@@ -312,7 +332,7 @@ function tlStats(tl) { const ph = phasesOf(tl); const ts = ph.flatMap(p => kids(
 function roadStrip(tl, startLabel, endLabel) {
   const { ph, pct } = tlStats(tl); const n = ph.length;
   const pts = ph.map((p, i) => { const ts = kids(p.id, 'task'); const on = ts.length && ts.every(t => t.done); const x = n > 1 ? (i / (n - 1)) * 100 : 50; return `<span class="ms ${on ? 'on' : ''}" style="left:${x}%"></span><span class="ml ${n > 1 && i === 0 ? 'first' : ''} ${n > 1 && i === n - 1 ? 'last' : ''}" style="left:${x}%;--mlw:${n > 1 ? Math.min(96, Math.floor(300 / n)) : 120}px">${esc(p.title)}</span>`; }).join('');
-  return `<div class="road" aria-label="${pct}% of the way"><div class="ln"></div><div class="done" style="width:${pct}%"></div>${pts}<span class="rv" style="left:calc(26px + (100% - 52px) * ${pct / 100})">${RVSVG}</span></div>`;
+  return `<div class="road" aria-label="${pct}% of the way"><div class="ln"></div><div class="done" style="width:${pct}%"></div>${pts}<span class="rv" style="left:calc(36px + (100% - 72px) * ${pct / 100})">${RVSVG}</span></div>`;
 }
 
 function viewHome() {
@@ -333,27 +353,22 @@ function viewHome() {
   <div class="top"><div class="t"><span class="eyebrow">Phase ${tl} · ${tl === 1 ? 'Prep in Florida' : 'On the road'}</span><h1>${title}</h1></div>
     <button class="btn icon" data-act="settings" aria-label="Settings">${ic('gear')}</button></div>
   <div class="seg" role="tablist"><button class="${tl === 1 ? 'on' : ''}" data-act="tl" data-v="1">Road to Launch</button><button class="${tl === 2 ? 'on' : ''}" data-act="tl" data-v="2">Road to the Farm</button></div>
-  <div class="card">
-    <div style="display:flex;align-items:baseline;gap:10px"><span class="num" style="font-size:40px;font-family:var(--serif)">${st.pct}%</span><span class="muted">${st.done} of ${st.ts.length} tasks done</span></div>
-    ${roadStrip(tl)}
-    ${tl === 1 ? `<button class="link" data-act="settings" style="text-align:left">Target launch: <b style="color:var(--text)">${esc(s.launchLabel || 'Not set')}</b> <span class="dim">· flexible</span></button>` : `<button class="link" data-act="tab" data-v="road" style="text-align:left">Open the road plan</button>`}
-  </div>
-  <div class="wide2">
-    <div style="display:flex;flex-direction:column;gap:10px">
-      <div class="sec">Up next<span class="sp"></span><button class="link" data-act="tab" data-v="tasks">See all tasks</button></div>
-      <div class="card flush list">${upNext || '<div class="empty">Nothing open. Nice work.</div>'}${rem.map(r => rowWrap(r, `<span class="tile ic" style="width:28px;height:28px;padding:0;box-shadow:none;border:0;background:rgba(227,166,94,.16)">${ic('bell', 16)}</span><div class="main"><span class="ti">${esc(r.title)}</span><span class="sub">Reminder · ${fmtD(r.data.date)}</span></div>`)).join('')}</div>
-    </div>
-    <div style="display:flex;flex-direction:column;gap:10px">
-      <div class="sec">At a glance</div>
-      <div class="grid2">
+  ${board('home', [
+    ['progress', secH('Progress') + `<div class="card">
+      <div style="display:flex;align-items:baseline;gap:10px"><span class="num" style="font-size:40px;font-family:var(--serif)">${st.pct}%</span><span class="muted">${st.done} of ${st.ts.length} tasks done</span></div>
+      ${roadStrip(tl)}
+      ${tl === 1 ? `<button class="link" data-act="settings" style="text-align:left">Target launch: <b style="color:var(--text)">${esc(s.launchLabel || 'Not set')}</b> <span class="dim">· flexible</span></button>` : `<button class="link" data-act="tab" data-v="road" style="text-align:left">Open the road plan</button>`}
+    </div>`, true],
+    ['upnext', secH('Up next', '<button class="link" data-act="tab" data-v="tasks">See all</button>') + `<div class="card flush list">${upNext || '<div class="empty">Nothing open. Nice work.</div>'}${rem.map(r => rowWrap(r, `<span class="bubble">${ic('bell', 16)}</span><div class="main"><span class="ti">${esc(r.title)}</span><span class="sub">Reminder · ${fmtD(r.data.date)}</span></div>`)).join('')}</div>`],
+    ['glance', secH('At a glance') + `<div class="grid2">
         <button class="stat" data-act="settings"><span class="l">Truck lease ends</span><span class="v">${s.truckLeaseEnd ? fmtMY(s.truckLeaseEnd) : 'Set date'}</span><span class="l">${s.truckLeaseEnd ? daysUntil(s.truckLeaseEnd) + ' days' : ''}</span></button>
         <button class="stat" data-act="tab" data-v="money"><span class="l">Startup spent</span><span class="v">${kmoney(startup)}</span><span class="l">of ${kmoney(num(s.startupBudget))} budget</span></button>
         <button class="stat" data-act="tab" data-v="rig"><span class="l">Reno projects</span><span class="v">${renos.filter(r => r.done).length} / ${renos.length}</span><span class="l">done</span></button>
         <button class="stat" ${air ? `data-act="asset" data-id="${air.id}"` : ''}><span class="l">Airbnb this month</span><span class="v ${airNet >= 0 ? 'ok' : 'bad'}">${airNet >= 0 ? '+' : ''}${money(airNet)}</span><span class="l">profit</span></button>
-      </div>
-    </div>
-  </div>`;
+      </div>`],
+  ])}`;
 }
+
 function startupSpent() {
   let t = 0;
   for (const a of byKind('asset')) for (const e of entries(a.id)) if (e.data.type !== 'income' && ((a.data.group === 'move') || /setup/i.test(e.data.category || ''))) t += num(e.data.amount);
@@ -367,21 +382,21 @@ function viewTasks() {
     const ts = kids(p.id, 'task'); const done = ts.filter(t => t.done).length;
     return `<div class="card flush phase" data-id="${p.id}">
       <div style="display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--div)">
-        ${em ? `<span class="grip pgrip" aria-label="Drag phase">${ic('grip', 18, 2)}</span>` : `<span style="width:28px;height:28px;border-radius:8px;background:rgba(169,194,133,.2);color:var(--link);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px">${i + 1}</span>`}
+        <span class="bubble num1">${i + 1}</span>
         <button data-act="edit" data-id="${p.id}" style="flex:1;text-align:left;background:none;border:0;color:var(--text);font-family:var(--serif);font-size:18px;font-weight:700;padding:4px 0">${esc(p.title)}</button>
         <span class="muted small">${done} / ${ts.length}</span>
-        ${em ? `<button class="btn sm danger" data-act="del" data-id="${p.id}">Delete</button>` : ''}
+        ${em ? `<button class="btn sm danger" data-act="del" data-id="${p.id}">Delete</button>` : ''}<span class="tgrip pgrip" aria-label="Drag to move this phase">${ic('grip', 18, 2)}</span>
       </div>
       <div class="list tasklist" data-sort="task" data-parent="${p.id}">${ts.filter(show).map(t => rowWrap(t, `${checkBtn(t)}<div class="main"><span class="ti">${esc(t.title)}</span>${t.data.due || t.data.notes ? `<span class="sub">${[t.data.due ? ((t.data.due < TODAY && !t.done) ? '<span class="bad">Overdue · ' + fmtD(t.data.due) + '</span>' : 'Due ' + fmtD(t.data.due)) : '', esc(t.data.notes || '')].filter(Boolean).join(' · ')}</span>` : ''}</div><span class="who ${esc(t.data.who)}">${esc(t.data.who || 'Both')}</span>`, { grip: true, cls: t.done ? 'done' : '' })).join('')}</div>
       ${addRow('Add a task to ' + p.title, 'new', `data-kind="task" data-parent="${p.id}"`)}
     </div>`;
   }).join('');
   return `
-  <div class="top"><div class="t"><span class="eyebrow">Drag the dots to reorder. Swipe left to edit or delete.</span><h1>Tasks</h1></div>
+  <div class="top"><div class="t"><span class="eyebrow">Drag the dots to move things. Swipe left to edit or delete.</span><h1>Tasks</h1></div>
     <button class="btn ${em ? 'acc' : ''}" data-act="editmode">${em ? 'Done' : 'Edit'}</button></div>
   <div class="seg"><button class="${tl === 1 ? 'on' : ''}" data-act="tl" data-v="1">Road to Launch</button><button class="${tl === 2 ? 'on' : ''}" data-act="tl" data-v="2">Road to the Farm</button></div>
   <div class="chips">${['All', 'Tyler', 'Taylor', 'Both'].map(w => `<button class="chip ${S.who === w ? 'on' : ''}" data-act="who" data-v="${w}">${w}</button>`).join('')}<button class="chip ${S.hideDone ? 'on' : ''}" data-act="hidedone">Hide done</button></div>
-  ${em ? '<div class="banner" style="background:rgba(169,194,133,.14);border-color:rgba(169,194,133,.4);color:#D5E6BC">Edit mode: drag phases to reorder, tap a name to rename, drag a task onto another phase to move it.</div>' : ''}
+  ${em ? '<div class="banner" style="background:rgba(169,194,133,.14);border-color:rgba(169,194,133,.4);color:#D5E6BC">Edit mode: tap a phase name to rename it, delete phases, or drag a task onto another phase to move it.</div>' : ''}
   <div class="phases" data-sort="phase" style="display:flex;flex-direction:column;gap:14px">${cards || '<div class="card empty">No phases yet.</div>'}</div>
   <button class="btn" data-act="new" data-kind="phase" data-tl="${tl}">${ic('plus', 16, 2.2)}Add a phase</button>`;
 }
@@ -404,19 +419,19 @@ function assetTile(a) {
 function viewMoney() {
   const prop = assetsIn('property').flatMap(a => entries(a.id)).filter(e => inPeriod(e, 'month'));
   const ps = sums(prop); const move = sums(assetsIn('move').flatMap(a => entries(a.id)));
-  const group = (g, label) => `<div class="sec">${label}</div><div class="list assets" data-sort="asset" data-group="${g}" style="gap:10px">${assetsIn(g).map(assetTile).join('') || '<div class="card empty">Nothing here yet.</div>'}</div>`;
+  const group = (g, label) => [g, secH(label) + `<div class="list assets" data-sort="asset" data-group="${g}" style="gap:10px">${assetsIn(g).map(assetTile).join('') || '<div class="card empty">Nothing here yet. Drag a tile here or add an asset.</div>'}</div>`];
   return `
   <div class="top"><div class="t"><span class="eyebrow">${MON[new Date().getMonth()]} ${new Date().getFullYear()}</span><h1>Money</h1></div>
     <button class="btn acc" data-act="new" data-kind="entry">${ic('plus', 16, 2.2)}Expense</button></div>
-  <div class="grid3">
-    <div class="stat"><span class="l">Rental income</span><span class="v ok">${kmoney(ps.inc)}</span><span class="l">this month</span></div>
-    <div class="stat"><span class="l">Expenses</span><span class="v">${kmoney(ps.out)}</span><span class="l">this month</span></div>
-    <div class="stat"><span class="l">Move spend</span><span class="v amber">${kmoney(move.out)}</span><span class="l">RV + truck</span></div>
-  </div>
-  <div class="wide2"><div style="display:flex;flex-direction:column;gap:10px">${group('property', 'Properties')}</div>
-  <div style="display:flex;flex-direction:column;gap:10px">${group('move', 'The move')}${group('other', 'Other assets')}</div></div>
+  ${board('money', [
+    ['totals', secH('This month') + `<div class="grid3">
+      <div class="stat"><span class="l">Rental income</span><span class="v ok">${kmoney(ps.inc)}</span><span class="l">this month</span></div>
+      <div class="stat"><span class="l">Expenses</span><span class="v">${kmoney(ps.out)}</span><span class="l">this month</span></div>
+      <div class="stat"><span class="l">Move spend</span><span class="v amber">${kmoney(move.out)}</span><span class="l">RV + truck</span></div></div>`, true],
+    group('property', 'Properties'), group('move', 'The move'), group('other', 'Other assets'),
+  ])}
   <button class="btn" data-act="new" data-kind="asset">${ic('plus', 16, 2.2)}Add asset</button>
-  <p class="dim small" style="margin:0">Tip: hold the tile and drag to reorder. Tap a tile for its ledger and details.</p>`;
+  <p class="dim small" style="margin:0">Drag the dots on a section header to move the whole section. Hold a tile to move just that tile.</p>`;
 }
 
 function viewAsset() {
@@ -437,13 +452,13 @@ function viewAsset() {
     <button class="btn" data-act="edit" data-id="${a.id}">Rename or regroup this asset</button>
     <button class="btn danger" data-act="del" data-id="${a.id}">Delete this asset</button>`;
   }
-  return head + `
-  <div class="chips">${['month', 'year', 'all'].map(p => `<button class="chip ${S.period === p ? 'on' : ''}" data-act="period" data-v="${p}">${{ month: 'This month', year: 'This year', all: 'All time' }[p]}</button>`).join('')}</div>
-  <div class="grid3"><div class="stat"><span class="l">Income</span><span class="v ok">${kmoney(s.inc)}</span></div><div class="stat"><span class="l">Expenses</span><span class="v">${kmoney(s.out)}</span></div><div class="stat"><span class="l">Profit</span><span class="v ${s.net >= 0 ? 'ok' : 'bad'}">${kmoney(s.net)}</span></div></div>
-  ${catList.length ? `<div class="card" style="display:flex;flex-direction:column;gap:10px"><div class="catbar">${catList.map(([c, v], i) => `<i style="width:${v / s.out * 100}%;background:${CATCOL[i % CATCOL.length]}"></i>`).join('')}</div><div class="legend">${catList.map(([c, v], i) => `<span><i style="background:${CATCOL[i % CATCOL.length]}"></i>${esc(c)} ${Math.round(v / s.out * 100)}%</span>`).join('')}</div></div>` : ''}
-  <div class="chips">${['All', ...allCats].map(c => `<button class="chip ${S.cat === c ? 'on' : ''}" data-act="cat" data-v="${esc(c)}">${esc(c)}</button>`).join('')}</div>
-  <div class="card flush list">${list.map(e => rowWrap(e, `<div class="main"><span class="ti">${esc(e.title)}</span><span class="sub">${fmtD(e.data.date)} · ${e.data.type === 'income' ? 'Income' : esc(e.data.category || 'Other')}${e.data.note ? ' · ' + esc(e.data.note) : ''}</span></div><span class="amt ${e.data.type === 'income' ? 'ok' : ''}">${e.data.type === 'income' ? '+' : '−'}${money(num(e.data.amount))}</span>`)).join('') || '<div class="empty">No entries in this period.</div>'}</div>
-  ${addRow('Add income or expense', 'new', `data-kind="entry" data-parent="${a.id}"`)}`;
+  return head + board('ledger', [
+    ['totals', secH('Totals') + `<div class="chips">${['month', 'year', 'all'].map(p => `<button class="chip ${S.period === p ? 'on' : ''}" data-act="period" data-v="${p}">${{ month: 'This month', year: 'This year', all: 'All time' }[p]}</button>`).join('')}</div>
+      <div class="grid3"><div class="stat"><span class="l">Income</span><span class="v ok">${kmoney(s.inc)}</span></div><div class="stat"><span class="l">Expenses</span><span class="v">${kmoney(s.out)}</span></div><div class="stat"><span class="l">Profit</span><span class="v ${s.net >= 0 ? 'ok' : 'bad'}">${kmoney(s.net)}</span></div></div>`],
+    ['split', catList.length ? secH('Where the money went') + `<div class="card" style="display:flex;flex-direction:column;gap:10px"><div class="catbar">${catList.map(([c, v], i) => `<i style="width:${v / s.out * 100}%;background:${CATCOL[i % CATCOL.length]}"></i>`).join('')}</div><div class="legend">${catList.map(([c, v], i) => `<span><i style="background:${CATCOL[i % CATCOL.length]}"></i>${esc(c)} ${Math.round(v / s.out * 100)}%</span>`).join('')}</div></div>` : ''],
+    ['entries', secH('Entries') + `<div class="chips">${['All', ...allCats].map(c => `<button class="chip ${S.cat === c ? 'on' : ''}" data-act="cat" data-v="${esc(c)}">${esc(c)}</button>`).join('')}</div>
+      <div class="card flush list">${list.map(e => rowWrap(e, `<div class="main"><span class="ti">${esc(e.title)}</span><span class="sub">${fmtD(e.data.date)} · ${e.data.type === 'income' ? 'Income' : esc(e.data.category || 'Other')}${e.data.note ? ' · ' + esc(e.data.note) : ''}</span></div><span class="amt ${e.data.type === 'income' ? 'ok' : ''}">${e.data.type === 'income' ? '+' : '−'}${money(num(e.data.amount))}</span>`)).join('') || '<div class="empty">No entries in this period.</div>'}${addRow('Add income or expense', 'new', `data-kind="entry" data-parent="${a.id}"`)}</div>`, true],
+  ]);
 }
 
 function solarCalc() {
@@ -465,31 +480,19 @@ function viewRig() {
   const list = (items, inner, sort) => `<div class="list" data-sort="${sort}">${items.map(it => rowWrap(it, inner(it), { grip: true, cls: it.done ? 'done' : '' })).join('')}</div>`;
   return `
   <div class="top"><div class="t"><span class="eyebrow">Truck, 5th wheel, solar</span><h1>Rig</h1></div>${rv ? `<button class="btn sm" data-act="asset" data-id="${rv.id}">RV ledger</button>` : ''}</div>
-  <div class="wide2">
-  <div style="display:flex;flex-direction:column;gap:14px">
-  <button class="card" data-act="payload" style="text-align:left;color:var(--text);display:flex;flex-direction:column;gap:10px">
-    <div style="display:flex;align-items:center;gap:10px"><b style="flex:1;font-size:16px">Payload check</b>${fits == null ? '<span class="pill no">Enter numbers</span>' : fits ? '<span class="pill">Fits</span>' : '<span class="pill red">Over</span>'}</div>
-    <div class="bar"><i style="width:${pay ? Math.min(100, (pin + cargo) / pay * 100) : 0}%;${fits === false ? 'background:var(--bad)' : ''}"></i></div>
-    <span class="muted small">Pin weight ${pin.toLocaleString()} lb + family, dogs, gear ${cargo.toLocaleString()} lb = ${(pin + cargo).toLocaleString()} of ${pay ? pay.toLocaleString() + ' lb payload' : 'truck payload (from the door sticker)'}. Tap to change.</span>
-  </button>
-  <div class="card" style="display:flex;flex-direction:column;gap:12px">
-    <div style="display:flex;align-items:center;gap:10px"><span style="color:var(--amber)">${ic('sun')}</span><b style="flex:1;font-size:16px">Solar and boondocking</b><span class="muted small">${steps.filter(x => x.done).length} of ${steps.length} steps</span></div>
-    <div class="grid3"><div class="stat"><span class="l">Panels</span><span class="v">${sc.W} W</span></div><div class="stat"><span class="l">Battery</span><span class="v">${sc.Ah} Ah</span></div><div class="stat"><span class="l">Daily use</span><span class="v">${sc.use.toFixed(1)} kWh</span></div></div>
-    <span class="small muted">Panels make about ${sc.make.toFixed(1)} kWh on a ${s.sunHours || 4.5}-sun-hour day. ${sc.days === Infinity ? '<b class="ok">Solar covers your daily use: you can stay off-grid as long as the sun shines.</b>' : `With no shore power you can stay off-grid about <b class="amber">${sc.days.toFixed(1)} days</b> before the batteries run down.`}</span>
-  </div>
-  <div class="sec">Solar parts<span class="sp"></span><span class="small dim">checked = bought</span></div>
-  <div class="card flush">${list(byKind('solar'), p => `${checkBtn(p)}<div class="main"><span class="ti">${esc(p.title)}</span><span class="sub">${num(p.data.qty) > 1 ? p.data.qty + ' × ' : ''}${p.data.watts ? p.data.watts + ' W' : ''}${p.data.ah ? p.data.ah + ' Ah' : ''}</span></div><span class="amt">${money(num(p.data.cost) * (p.data.qty && (p.data.watts || p.data.ah) ? 1 : 1))}</span>`, 'solar')}${addRow('Add a part', 'new', 'data-kind="solar"')}</div>
-  <div class="sec">What we run each day</div>
-  <div class="card flush">${list(byKind('load'), l => `<div class="main"><span class="ti">${esc(l.title)}</span><span class="sub">${l.data.watts} W × ${l.data.hours} h</span></div><span class="amt">${(num(l.data.watts) * num(l.data.hours) / 1000).toFixed(2)} kWh</span>`, 'load')}${addRow('Add a device', 'new', 'data-kind="load"')}</div>
-  <div class="sec">DIY install steps</div>
-  <div class="card flush">${list(steps, x => `${checkBtn(x)}<div class="main"><span class="ti">${esc(x.title)}</span></div>`, 'solarstep')}${addRow('Add a step', 'new', 'data-kind="solarstep"')}</div>
-  </div>
-  <div style="display:flex;flex-direction:column;gap:14px">
-  <div class="sec">Renovation<span class="sp"></span><span class="small dim">${renos.filter(r => r.done).length} of ${renos.length} done · ${money(renoSpent)} of ${money(renoBud)}</span></div>
-  <div class="card flush">${list(renos, r => `${checkBtn(r)}<div class="main"><span class="ti">${esc(r.title)}</span><span class="sub">${esc(r.data.status || 'Next')}${num(r.data.spent) ? ' · ' + money(num(r.data.spent)) + ' spent' : ''}${num(r.data.budget) ? ' · budget ' + money(num(r.data.budget)) : ''}</span></div>${r.data.status === 'In progress' ? '<span class="pill no">In progress</span>' : ''}`, 'reno')}${addRow('Add a reno project', 'new', 'data-kind="reno"')}</div>
-  <div class="sec">Maintenance</div>
-  <div class="card flush">${list(maint, m => { const dd = m.data.due ? daysUntil(m.data.due) : null; return `${checkBtn(m)}<div class="main"><span class="ti">${esc(m.title)}</span><span class="sub">${m.data.due ? (dd < 0 ? '<span class="bad">Overdue</span>' : 'Due ' + fmtD(m.data.due)) : ''}${m.data.notes ? ' · ' + esc(m.data.notes) : ''}</span></div>`; }, 'maint')}${addRow('Add maintenance', 'new', 'data-kind="maint"')}</div>
-  </div></div>`;
+  ${board('rig', [
+    ['payload', secH('Payload check', fits == null ? '<span class="pill no">Enter numbers</span>' : fits ? '<span class="pill">Fits</span>' : '<span class="pill red">Over</span>') + `<button class="card" data-act="payload" style="text-align:left;color:var(--text);display:flex;flex-direction:column;gap:10px">
+      <div class="bar" style="width:100%"><i style="width:${pay ? Math.min(100, (pin + cargo) / pay * 100) : 0}%;${fits === false ? 'background:var(--bad)' : ''}"></i></div>
+      <span class="muted small">Pin weight ${pin.toLocaleString()} lb + family, dogs, gear ${cargo.toLocaleString()} lb = ${(pin + cargo).toLocaleString()} of ${pay ? pay.toLocaleString() + ' lb payload' : 'truck payload (from the door sticker)'}. Tap to change.</span></button>`],
+    ['solar', secH('Solar and boondocking', `<span class="small dim">${steps.filter(x => x.done).length} of ${steps.length} steps</span>`) + `<div class="card" style="display:flex;flex-direction:column;gap:12px">
+      <div class="grid3"><div class="stat"><span class="l">Panels</span><span class="v">${sc.W} W</span></div><div class="stat"><span class="l">Battery</span><span class="v">${sc.Ah} Ah</span></div><div class="stat"><span class="l">Daily use</span><span class="v">${sc.use.toFixed(1)} kWh</span></div></div>
+      <span class="small muted">Panels make about ${sc.make.toFixed(1)} kWh on a ${s.sunHours || 4.5}-sun-hour day. ${sc.days === Infinity ? '<b class="ok">Solar covers your daily use: you can stay off-grid as long as the sun shines.</b>' : `With no shore power you can stay off-grid about <b class="amber">${sc.days.toFixed(1)} days</b> before the batteries run down.`}</span></div>`],
+    ['parts', secH('Solar parts', '<span class="small dim">checked = bought</span>') + `<div class="card flush">${list(byKind('solar'), p => `${checkBtn(p)}<div class="main"><span class="ti">${esc(p.title)}</span><span class="sub">${num(p.data.qty) > 1 ? p.data.qty + ' × ' : ''}${p.data.watts ? p.data.watts + ' W' : ''}${p.data.ah ? p.data.ah + ' Ah' : ''}</span></div><span class="amt">${money(num(p.data.cost))}</span>`, 'solar')}${addRow('Add a part', 'new', 'data-kind="solar"')}</div>`],
+    ['loads', secH('What we run each day') + `<div class="card flush">${list(byKind('load'), l => `<div class="main"><span class="ti">${esc(l.title)}</span><span class="sub">${l.data.watts} W × ${l.data.hours} h</span></div><span class="amt">${(num(l.data.watts) * num(l.data.hours) / 1000).toFixed(2)} kWh</span>`, 'load')}${addRow('Add a device', 'new', 'data-kind="load"')}</div>`],
+    ['steps', secH('DIY install steps') + `<div class="card flush">${list(steps, x => `${checkBtn(x)}<div class="main"><span class="ti">${esc(x.title)}</span></div>`, 'solarstep')}${addRow('Add a step', 'new', 'data-kind="solarstep"')}</div>`],
+    ['reno', secH('Renovation', `<span class="small dim">${renos.filter(r => r.done).length}/${renos.length} · ${kmoney(renoSpent)} of ${kmoney(renoBud)}</span>`) + `<div class="card flush">${list(renos, r => `${checkBtn(r)}<div class="main"><span class="ti">${esc(r.title)}</span><span class="sub">${esc(r.data.status || 'Next')}${num(r.data.spent) ? ' · ' + money(num(r.data.spent)) + ' spent' : ''}${num(r.data.budget) ? ' · budget ' + money(num(r.data.budget)) : ''}</span></div>${r.data.status === 'In progress' ? '<span class="pill no">In progress</span>' : ''}`, 'reno')}${addRow('Add a reno project', 'new', 'data-kind="reno"')}</div>`],
+    ['maint', secH('Maintenance') + `<div class="card flush">${list(maint, m => { const dd = m.data.due ? daysUntil(m.data.due) : null; return `${checkBtn(m)}<div class="main"><span class="ti">${esc(m.title)}</span><span class="sub">${m.data.due ? (dd < 0 ? '<span class="bad">Overdue</span>' : 'Due ' + fmtD(m.data.due)) : ''}${m.data.notes ? ' · ' + esc(m.data.notes) : ''}</span></div>`; }, 'maint')}${addRow('Add maintenance', 'new', 'data-kind="maint"')}</div>`],
+  ])}`;
 }
 
 function viewRoad() {
@@ -499,30 +502,24 @@ function viewRoad() {
   const next = legs.find(l => !l.stop.done);
   const jour = byKind('journal').sort((a, b) => (b.data.date || '') < (a.data.date || '') ? -1 : 1);
   const land = byKind('land');
+  const air = byKind('asset').find(a => a.data.type === 'airbnb'); const am = air ? sums(entries(air.id).filter(e => inPeriod(e, 'month'))) : { inc: 0, net: 0 };
   return `
   <div class="top"><div class="t"><span class="eyebrow">Phase 2 · On the road</span><h1>Road to the Farm</h1></div></div>
-  <div class="card">
-    <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><span class="num" style="font-size:26px;font-family:var(--serif)">${rs == null ? 'Set a road date' : rs > 0 ? rs + ' days to go' : 'Day ' + (1 - rs) + ' on the road'}</span><span class="muted">${legs.length} stops · about ${Math.round(mi).toLocaleString()} mi</span></div>
-    ${roadStrip(2)}
-    <span class="muted small">${st.done} of ${st.ts.length} farm-path tasks done. Edit these phases on the Tasks tab.</span>
-  </div>
-  <div class="wide2"><div style="display:flex;flex-direction:column;gap:14px">
-  ${next ? `<button class="card" data-act="trip" data-id="${trip.id}" style="text-align:left;color:var(--text);display:flex;flex-direction:column;gap:8px">
-    <span class="eyebrow">Next stop</span><b style="font-family:var(--serif);font-size:20px">${esc(next.stop.title)}</b>
-    <span class="muted small">${next.days ? next.days + ' travel day' + (next.days > 1 ? 's' : '') + ' · ' : ''}${next.stop.data.booked ? 'Booked' : 'Not booked yet'} · ${num(next.stop.data.nights)} nights</span>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><span class="pill ${next.stop.data.starlink === 'Clear' ? '' : 'no'}">Starlink: ${esc(next.stop.data.starlink || 'Unknown')}</span><span class="pill no">${esc(next.stop.data.hookups || 'Hookups unknown')}</span></div>
-  </button>` : ''}
-  <div class="sec">Trips</div>
-  <div class="list" data-sort="trip" style="gap:10px">${trips.map(t => `<div class="rowwrap" data-id="${t.id}" style="border:0"><button class="tile" data-act="trip" data-id="${t.id}"><div class="tt"><span class="ic">${ic('map')}</span><span class="nm">${esc(t.title)}</span><span class="muted small">${kids(t.id, 'stop').length} stops</span></div><span class="muted small">${esc(t.data.dates || '')} · Open trip planner</span></button></div>`).join('')}</div>
-  <button class="btn" data-act="new" data-kind="trip">${ic('plus', 16, 2.2)}New trip</button>
-  </div><div style="display:flex;flex-direction:column;gap:14px">
-  <div class="sec">Farm journal<span class="sp"></span><span class="small dim">${jour.length} logged</span></div>
-  <div class="card flush list">${jour.map(j => rowWrap(j, `<div class="main"><span class="sub">${esc(j.data.place || '')}${j.data.date ? ' · ' + fmtD(j.data.date) : ''}</span><span class="ti" style="font-size:14px">${esc(j.title)}</span></div>`)).join('') || '<div class="empty">No notes yet.</div>'}${addRow('Add a journal note', 'new', 'data-kind="journal"')}</div>
-  <div class="sec">Land scouting</div>
-  <div class="card flush"><div class="list" data-sort="land">${land.map(l => rowWrap(l, `<div class="main"><span class="ti">${esc(l.title)}</span><span class="sub">${[l.data.acres ? l.data.acres + ' acres' : '', num(l.data.price) ? money(num(l.data.price)) : '', num(l.data.acres) && num(l.data.price) ? money(num(l.data.price) / num(l.data.acres)) + '/acre' : '', esc(l.data.notes || '')].filter(Boolean).join(' · ')}</span></div>${l.data.link ? `<a href="${esc(l.data.link)}" target="_blank" rel="noopener" class="small">Listing</a>` : ''}`, { grip: true })).join('')}</div>${addRow('Pin a piece of land', 'new', 'data-kind="land"')}</div>
-  <div class="sec">Back home</div>
-  <button class="card" data-act="tab" data-v="money" style="text-align:left;color:var(--text)">${(() => { const air = byKind('asset').find(a => a.data.type === 'airbnb'); const m = air ? sums(entries(air.id).filter(e => inPeriod(e, 'month'))) : { inc: 0, net: 0 }; return `<b>Airbnb this month</b><div class="muted small" style="margin-top:4px">Income ${money(m.inc)} · profit ${money(m.net)}</div>`; })()}</button>
-  </div></div>`;
+  ${board('road', [
+    ['progress', secH('Progress') + `<div class="card">
+      <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><span class="num" style="font-size:26px;font-family:var(--serif)">${rs == null ? 'Set a road date' : rs > 0 ? rs + ' days to go' : 'Day ' + (1 - rs) + ' on the road'}</span><span class="muted">${legs.length} stops · about ${Math.round(mi).toLocaleString()} mi</span></div>
+      ${roadStrip(2)}
+      <span class="muted small">${st.done} of ${st.ts.length} farm-path tasks done. Edit these phases on the Tasks tab.</span></div>`, true],
+    ['next', next ? secH('Next stop') + `<button class="card" data-act="trip" data-id="${trip.id}" style="text-align:left;color:var(--text);display:flex;flex-direction:column;gap:8px">
+      <b style="font-family:var(--serif);font-size:20px">${esc(next.stop.title)}</b>
+      <span class="muted small">${next.days ? next.days + ' travel day' + (next.days > 1 ? 's' : '') + ' · ' : ''}${next.stop.data.booked ? 'Booked' : 'Not booked yet'} · ${num(next.stop.data.nights)} nights</span>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><span class="pill ${next.stop.data.starlink === 'Clear' ? '' : 'no'}">Starlink: ${esc(next.stop.data.starlink || 'Unknown')}</span><span class="pill no">${esc(next.stop.data.hookups || 'Hookups unknown')}</span></div></button>` : ''],
+    ['trips', secH('Trips') + `<div class="list" data-sort="trip" style="gap:10px">${trips.map(t => `<div class="rowwrap" data-id="${t.id}" style="border:0"><button class="tile" data-act="trip" data-id="${t.id}"><div class="tt"><span class="ic">${ic('map')}</span><span class="nm">${esc(t.title)}</span><span class="muted small">${kids(t.id, 'stop').length} stops</span></div><span class="muted small">${esc(t.data.dates || '')} · Open trip planner</span></button></div>`).join('')}</div>
+      <button class="btn" data-act="new" data-kind="trip">${ic('plus', 16, 2.2)}New trip</button>`],
+    ['journal', secH('Farm journal', `<span class="small dim">${jour.length} logged</span>`) + `<div class="card flush list">${jour.map(j => rowWrap(j, `<div class="main"><span class="sub">${esc(j.data.place || '')}${j.data.date ? ' · ' + fmtD(j.data.date) : ''}</span><span class="ti" style="font-size:14px">${esc(j.title)}</span></div>`)).join('') || '<div class="empty">No notes yet.</div>'}${addRow('Add a journal note', 'new', 'data-kind="journal"')}</div>`],
+    ['land', secH('Land scouting') + `<div class="card flush"><div class="list" data-sort="land">${land.map(l => rowWrap(l, `<div class="main"><span class="ti">${esc(l.title)}</span><span class="sub">${[l.data.acres ? l.data.acres + ' acres' : '', num(l.data.price) ? money(num(l.data.price)) : '', num(l.data.acres) && num(l.data.price) ? money(num(l.data.price) / num(l.data.acres)) + '/acre' : '', esc(l.data.notes || '')].filter(Boolean).join(' · ')}</span></div>${l.data.link ? `<a href="${esc(l.data.link)}" target="_blank" rel="noopener" class="small">Listing</a>` : ''}`, { grip: true })).join('')}</div>${addRow('Pin a piece of land', 'new', 'data-kind="land"')}</div>`],
+    ['home', secH('Back home') + `<button class="card" data-act="tab" data-v="money" style="text-align:left;color:var(--text)"><b>Airbnb this month</b><div class="muted small" style="margin-top:4px">Income ${money(am.inc)} · profit ${money(am.net)}</div></button>`],
+  ])}`;
 }
 
 function viewTrip() {
@@ -547,10 +544,11 @@ function viewTrip() {
   }
   return `
   <div class="top" style="align-items:center"><button class="btn icon" data-act="back" aria-label="Back to Road">${ic('back')}</button><div class="t"><span class="eyebrow">${esc(t.data.dates || '')} · ${legs.length} stops</span><h1 style="font-size:24px">${esc(t.title)}</h1></div><button class="btn sm" data-act="edit" data-id="${t.id}">Edit</button></div>
-  <div id="map" role="img" aria-label="Map of the trip"></div>
-  <div class="grid3"><div class="stat"><span class="l">Distance</span><span class="v">${Math.round(mi).toLocaleString()} mi</span></div><div class="stat"><span class="l">Drive days</span><span class="v">${days}</span></div><div class="stat"><span class="l">Nights</span><span class="v">${legs.reduce((x, l) => x + num(l.stop.data.nights), 0)}</span></div></div>
-  <div class="seg">${['itinerary', 'ideas', 'bookings', 'costs'].map(k => `<button class="${tab === k ? 'on' : ''}" data-act="triptab" data-v="${k}">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</div>
-  ${body}`;
+  ${board('trip', [
+    ['map', secH('Map') + '<div id="map" role="img" aria-label="Map of the trip"></div>', true],
+    ['totals', secH('Totals') + `<div class="grid3"><div class="stat"><span class="l">Distance</span><span class="v">${Math.round(mi).toLocaleString()} mi</span></div><div class="stat"><span class="l">Drive days</span><span class="v">${days}</span></div><div class="stat"><span class="l">Nights</span><span class="v">${legs.reduce((x, l) => x + num(l.stop.data.nights), 0)}</span></div></div>`],
+    ['plan', secH('Plan') + `<div class="seg">${['itinerary', 'ideas', 'bookings', 'costs'].map(k => `<button class="${tab === k ? 'on' : ''}" data-act="triptab" data-v="${k}">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</div>${body}`, true],
+  ])}`;
 }
 function gmapsUrl(t) {
   const st = t.data.start; const stops = kids(t.id, 'stop').filter(s => s.data.lat != null);
@@ -591,7 +589,8 @@ function viewSettings() {
     <span class="dim small">Changes save as you type.</span>
   </div>
   <div class="card" style="display:flex;flex-direction:column;gap:10px"><b>Look</b><span class="muted small">Try a color theme. This only changes this device.</span>
-    <div class="chips">${THEMES.map(([k, l]) => `<button class="chip ${(document.body.dataset.theme || 'cedar') === k ? 'on' : ''}" data-act="theme" data-v="${k}">${l}</button>`).join('')}</div></div>
+    <div class="chips">${THEMES.map(([k, l]) => `<button class="chip ${(document.body.dataset.theme || 'cedar') === k ? 'on' : ''}" data-act="theme" data-v="${k}">${l}</button>`).join('')}</div>
+    <button class="btn sm" data-act="resetlayout" style="align-self:flex-start">Put all sections back in the original order</button></div>
   ${ENV === 'test' ? `<div class="card" style="display:flex;flex-direction:column;gap:10px"><b>Test data</b><span class="muted small">Wipes everything in the test app and loads the sample data again. The live app is never touched.</span><button class="btn danger" data-act="reseed">Reset test data</button></div>` : ''}
   ${sb ? `<button class="btn" data-act="signout">Sign out${S.user ? ' (' + esc(S.user.email) + ')' : ''}</button>` : '<span class="dim small">Test data is saved on this device only.</span>'}`;
 }
@@ -766,6 +765,7 @@ document.addEventListener('click', e => {
     case 'pickplace': { const x = S._geo[+d.i]; const name = x.display_name.split(', ').slice(0, 2).join(', '); SHEET.place = { place: name, lat: +x.lat, lng: +x.lon }; const inp = document.querySelector('[data-place]'); inp.value = name; $('placeres').innerHTML = ''; $('placenote').textContent = 'On the map ✓'; break; }
     case 'reseed': reseed(); break;
     case 'signout': if (sb) sb.auth.signOut(); break;
+    case 'resetlayout': try { Object.keys(localStorage).filter(k => k.startsWith('rr-layout-')).forEach(k => localStorage.removeItem(k)); } catch (_) { } toast('Layout reset'); render(); break;
     case 'theme': lsSet('rr-theme', d.v); applyTheme(d.v); render(); break;
     case 'authmode': S.authMode = d.v; render(); break;
     case 'forgot': { const em = ($('lemail') || {}).value; if (!em || !em.includes('@')) return toast('Type your email first'); sb.auth.resetPasswordForEmail(em.trim(), { redirectTo: location.origin + location.pathname }).then(({ error }) => toast(error ? error.message : 'Check your email for a reset link')); break; }
@@ -832,6 +832,38 @@ document.addEventListener('touchend', () => {
   justSwiped = true; setTimeout(() => justSwiped = false, 350);
 });
 
+
+// ---------- drag whole sections by the dots on their header (same feel as 75 Hard) ----------
+document.addEventListener('pointerdown', e => {
+  const g = e.target.closest('.tgrip'); if (!g || g.classList.contains('pgrip')) return;
+  const tile = g.closest('.dtile'), box = tile && tile.parentElement; if (!tile || !box || !box.dataset.board) return;
+  const tiles = [...box.children], i = tiles.indexOf(tile), R = tiles.map(t => t.getBoundingClientRect());
+  e.preventDefault(); closeSwipes(); document.body.classList.add('dragging');
+  const x0 = e.clientX, y0 = e.clientY, c = R.map(r => [r.left + r.width / 2, r.top + r.height / 2]);
+  const app = $('app'), s0 = app.scrollTop;
+  tile.classList.add('lift'); tiles.forEach((t, k) => { if (k !== i) t.style.transition = 'transform .22s ease'; });
+  let j = i, lastY = y0, raf = 0;
+  const place = () => {
+    const ds = app.scrollTop - s0, dx = e.pointerType === 'mouse' ? 0 : 0, cx = c[i][0] + (lastX - x0), cy = c[i][1] + (lastY - y0) + ds;
+    tile.style.transform = `translate(${lastX - x0}px,${lastY - y0 + ds}px)`;
+    let best = Infinity; j = i; c.forEach((q, k) => { const dd = (q[0] - cx) ** 2 + (q[1] - cy) ** 2; if (dd < best) { best = dd; j = k; } });
+    tiles.forEach((t, k) => { if (k === i) return; const to = (i < j && k > i && k <= j) ? k - 1 : (i > j && k < i && k >= j) ? k + 1 : k; t.style.transform = to === k ? '' : `translate(${R[to].left - R[k].left}px,${R[to].top - R[k].top}px)`; });
+  };
+  let lastX = x0;
+  const edge = () => { const h = innerHeight; const v = lastY < 90 ? -12 : lastY > h - 130 ? 12 : 0; if (v) { app.scrollTop += v; place(); } raf = requestAnimationFrame(edge); };
+  raf = requestAnimationFrame(edge);
+  const mv = ev => { lastX = ev.clientX; lastY = ev.clientY; place(); };
+  const up = () => {
+    cancelAnimationFrame(raf);
+    removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
+    const ids = tiles.map(t => t.dataset.tile);
+    if (j !== i) { const [m] = ids.splice(i, 1); ids.splice(j, 0, m); lsSet('rr-layout-' + box.dataset.board, ids); if (navigator.vibrate) navigator.vibrate(10); }
+    tiles.forEach(t => { t.style.transform = ''; t.style.transition = ''; }); tile.classList.remove('lift'); document.body.classList.remove('dragging');
+    render();
+  };
+  addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+});
+
 // ---------- drag to reorder ----------
 let sortables = [];
 function wireSortables() {
@@ -839,8 +871,7 @@ function wireSortables() {
   if (!window.Sortable) return;
   document.querySelectorAll('[data-sort]').forEach(el => {
     const kind = el.dataset.sort; const isPhase = kind === 'phase'; const isTile = kind === 'asset' || kind === 'trip';
-    if (isPhase && !S.editMode) return;
-    sortables.push(new Sortable(el, {
+        sortables.push(new Sortable(el, {
       animation: 160, draggable: isPhase ? '.phase' : '.rowwrap', handle: isPhase ? '.pgrip' : (isTile ? undefined : '.grip'),
       delay: isTile ? 250 : 0, delayOnTouchOnly: true, ghostClass: 'ghost',
       group: kind === 'task' ? 'tasks' : (kind === 'asset' ? 'assets' : kind + Math.random()),
