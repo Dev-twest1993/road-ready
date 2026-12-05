@@ -300,7 +300,7 @@ const shortD = s => { const d = parseD(s); return d ? `${MON[d.getMonth()]} ${d.
 const checkBtn = it => `<button class="check ${it.done ? 'on' : ''}" data-act="toggle" data-id="${it.id}" aria-label="${it.done ? 'Mark not done' : 'Mark done'}">${it.done ? ic('check', 16, 3) : ''}</button>`;
 const addRow = (label, act, attrs = '') => `<button class="addrow" data-act="${act}" ${attrs}>${ic('plus', 16, 2.2)}${esc(label)}</button>`;
 
-const CATS = [['airbnb', 'Airbnb ready', 'house', '#F2B84B'], ['rv', 'RV ready', 'trailer', '#49CC68'], ['truck', 'Truck ready', 'truck', '#5AA9F0'], ['money', 'Money ready', 'dollar', '#B58CF0']];
+const CATS = [['airbnb', 'Airbnb', 'house', '#F2B84B'], ['rv', 'RV', 'trailer', '#49CC68'], ['truck', 'Truck', 'truck', '#5AA9F0'], ['money', 'Money', 'dollar', '#B58CF0']];
 function phasesOf(tl) { return byKind('phase').filter(p => (p.data.timeline || 1) == tl); }
 function tlStats(tl) { const ph = phasesOf(tl); const ts = ph.flatMap(p => kids(p.id, 'task')); const done = ts.filter(t => t.done).length; return { ph, ts, done, pct: ts.length ? Math.round(done / ts.length * 100) : 0 }; }
 const catMeta = c => { const m = CATS.find(x => x[0] === c.data.key); return { icon: m ? m[2] : 'flag', color: m ? m[3] : '#9AA6B2' }; };
@@ -917,6 +917,7 @@ async function loadAll() {
     const rows = await DB.load(); S.items.clear(); rows.forEach(r => S.items.set(r.id, r));
     if (!rows.length && ENV === 'test') { const seed = seedRows(); seed.forEach(r => S.items.set(r.id, r)); await DB.insert(seed); }
     await ensureCats();
+    for (const c of phasesOf(1)) if (c.data.key && / ready$/i.test(c.title)) { c.title = c.title.replace(/ ready$/i, ''); await DB.update(c.id, { title: c.title }); }
     for (const x of all()) { // Tampa house is now called Adelia
       const t = x.title.replace(/Tampa house/g, 'Adelia'); const n = x.data && typeof x.data.notes === 'string' ? x.data.notes.replace(/Tampa house/g, 'Adelia') : null;
       if (t !== x.title || (n != null && n !== x.data.notes)) { const p = { title: t }; if (x.kind === 'asset' && x.data.subtitle === 'Long-term rental') x.data.subtitle = 'Long-term rental, Tampa'; if (n != null) x.data.notes = n; p.data = x.data; x.title = t; await DB.update(x.id, p); }
