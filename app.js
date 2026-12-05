@@ -207,15 +207,25 @@ function seedRows() {
     ['Buy the truck before the lease ends', 'Tyler', '2027-02-15'],
     ['Install the 5th wheel hitch', 'Tyler', '2027-02-25'],
   ]);
-  tasks(cat.money, [
+  tasks(cat.airbnb, [
     ['Talk to a CPA about losing homestead', 'Both', -12, 1],
     ['Open a business checking account for the Airbnb', 'Taylor', -6, 1],
-    ['Enter value, mortgage and rent for all 3 homes', 'Tyler', -2, 0, 'Money tab: Adelia, Jaywood, Home'],
+    ['Enter value, mortgage and rent for the Airbnb home', 'Tyler', -2, 0, 'Money tab: Airbnb · Home'],
     ['Register for Pinellas tourist development tax', 'Taylor', 11],
     ['Register with Florida DOR for sales tax', 'Taylor', 14],
     ['Short-term rental insurance quotes', 'Tyler', 24],
     ['Form LLCs for the rentals', 'Both', 37, 0, 'Talk to the lender first'],
-    ['Mail forwarding and domicile paperwork', 'Taylor', 135],
+  ]);
+  tasks(cat.rv, [['Mail forwarding and domicile paperwork', 'Taylor', 135]]);
+  tasks(cat.adelia, [
+    ['Enter value, mortgage and rent for Adelia', 'Tyler', 5, 0, 'Money tab: Adelia'],
+    ['Decide on the lease renewal (ends Jul 2027)', 'Both', 150],
+    ['Line up a handyman for repairs while we travel', 'Tyler', 90],
+  ]);
+  tasks(cat.jaywood, [
+    ['Enter value, mortgage and rent for Jaywood', 'Tyler', 5, 0, 'Money tab: Jaywood'],
+    ['Decide on the lease renewal (ends Mar 2027)', 'Both', 60],
+    ['Set up online rent payments', 'Taylor', 30],
   ]);
 
   // money
@@ -300,7 +310,7 @@ const shortD = s => { const d = parseD(s); return d ? `${MON[d.getMonth()]} ${d.
 const checkBtn = it => `<button class="check ${it.done ? 'on' : ''}" data-act="toggle" data-id="${it.id}" aria-label="${it.done ? 'Mark not done' : 'Mark done'}">${it.done ? ic('check', 16, 3) : ''}</button>`;
 const addRow = (label, act, attrs = '') => `<button class="addrow" data-act="${act}" ${attrs}>${ic('plus', 16, 2.2)}${esc(label)}</button>`;
 
-const CATS = [['airbnb', 'Airbnb', 'house', '#F2B84B'], ['rv', 'RV', 'trailer', '#49CC68'], ['truck', 'Truck', 'truck', '#5AA9F0'], ['money', 'Money', 'dollar', '#B58CF0']];
+const CATS = [['airbnb', 'Airbnb', 'house', '#F2B84B'], ['rv', 'RV', 'trailer', '#49CC68'], ['truck', 'Truck', 'truck', '#5AA9F0'], ['adelia', 'Adelia', 'house', '#F07A8C'], ['jaywood', 'Jaywood', 'house', '#4FD1C5']];
 function phasesOf(tl) { return byKind('phase').filter(p => (p.data.timeline || 1) == tl); }
 function tlStats(tl) { const ph = phasesOf(tl); const ts = ph.flatMap(p => kids(p.id, 'task')); const done = ts.filter(t => t.done).length; return { ph, ts, done, pct: ts.length ? Math.round(done / ts.length * 100) : 0 }; }
 const catMeta = c => { const m = CATS.find(x => x[0] === c.data.key); return { icon: m ? m[2] : 'flag', color: m ? m[3] : '#9AA6B2' }; };
@@ -312,15 +322,16 @@ function catItems(c) {
   return out;
 }
 function catStat(c) { const it = catItems(c); const done = it.filter(x => x.done).length; return { n: it.length, done, pct: it.length ? Math.round(done / it.length * 100) : 0 }; }
-function readiness() { const st = phasesOf(1).map(c => Object.assign({ c }, catStat(c))); return { st, pct: st.length ? Math.round(st.reduce((a, x) => a + x.pct, 0) / st.length) : 0 }; }
+function readiness() { const st = phasesOf(1).map(c => Object.assign({ c }, catStat(c))); const used = st.filter(x => x.n); return { st, pct: used.length ? Math.round(used.reduce((a, x) => a + x.pct, 0) / used.length) : 0 }; }
 function rvTrack(pct) {
   return `<div class="road short" aria-label="${pct}% ready"><div class="ln"></div><div class="done" style="width:${pct}%"></div><span class="flag">${ic('flag', 18, 2)}</span><span class="rv" style="left:calc(36px + (100% - 72px) * ${pct / 100})">${RVSVG}</span></div>`;
 }
 function guessCat(text) {
   const t = text.toLowerCase();
   if (/truck|hitch|dodge|lease/.test(t)) return 'truck';
-  if (/llc|tax|insurance|value|mortgage|bank|checking|cpa|homestead|budget|loan|lender|domicile|mail forwarding/.test(t)) return 'money';
-  if (/\brv\b|5th wheel|fifth|roof|desk|starlink|shakedown|solar|camper|mattress|hit the road|vet records|wrangler|murphy/.test(t)) return 'rv';
+  if (/adelia|tampa/.test(t)) return 'adelia';
+  if (/jaywood/.test(t)) return 'jaywood';
+  if (/\brv\b|domicile|mail forwarding|5th wheel|fifth|roof|desk|starlink|shakedown|solar|camper|mattress|hit the road|vet records|wrangler|murphy/.test(t)) return 'rv';
   return 'airbnb';
 }
 // One-time switch from the old step-by-step phases to the four readiness categories. Also gives a brand-new (live) app its categories.
@@ -343,6 +354,29 @@ function catTile(x) {
     <span class="bar thin"><i style="width:${x.pct}%"></i></span>
     <span class="l">${x.n ? `${x.done} of ${x.n} done` : 'Nothing added yet'}</span></button>`;
 }
+// One-time: Money category goes away (its tasks move to Airbnb, or RV for mail forwarding/domicile); Adelia and Jaywood get their own categories.
+async function catsV2() {
+  const st = settings(); if (!st.id || st.data.catsV >= 2) return;
+  const ph = phasesOf(1); const by = k => ph.find(p => p.data.key === k);
+  let pos = ph.reduce((m, p) => Math.max(m, p.position), 0);
+  const SAMPLE = { adelia: ['Enter value, mortgage and rent for Adelia', 'Decide on the lease renewal (ends Jul 2027)', 'Line up a handyman for repairs while we travel'], jaywood: ['Enter value, mortgage and rent for Jaywood', 'Decide on the lease renewal (ends Mar 2027)', 'Set up online rent payments'] };
+  for (const [key, title] of CATS) if (!by(key)) {
+    const r = { id: uid(), env: ENV, kind: 'phase', parent_id: null, position: ++pos, title, done: false, data: { timeline: 1, key } }; S.items.set(r.id, r); ph.push(r);
+    const ts = ENV === 'test' ? (SAMPLE[key] || []).map((t, i) => ({ id: uid(), env: ENV, kind: 'task', parent_id: r.id, position: i + 1, title: t, done: false, data: { who: 'Both', due: '', notes: '' } })) : [];
+    ts.forEach(x => S.items.set(x.id, x)); await DB.insert([r, ...ts]);
+  }
+  const money = by('money');
+  if (money) {
+    for (const t of kids(money.id, 'task')) {
+      let k = /domicile|mail forwarding/i.test(t.title) ? 'rv' : 'airbnb'; const g = guessCat(t.title); if (g === 'adelia' || g === 'jaywood') k = g;
+      const to = by(k); const p = { parent_id: to.id, position: kids(to.id, 'task').reduce((m, i) => Math.max(m, i.position), 0) + 1 };
+      Object.assign(t, p); await DB.update(t.id, p);
+    }
+    S.items.delete(money.id); await DB.remove([money.id]);
+  }
+  st.data.catsV = 2; await DB.update(st.id, { data: st.data });
+}
+
 function viewHome() {
   const s = SET(), R = readiness();
   const total = R.st.reduce((a, x) => a + x.n, 0), totalDone = R.st.reduce((a, x) => a + x.done, 0);
@@ -917,6 +951,7 @@ async function loadAll() {
     const rows = await DB.load(); S.items.clear(); rows.forEach(r => S.items.set(r.id, r));
     if (!rows.length && ENV === 'test') { const seed = seedRows(); seed.forEach(r => S.items.set(r.id, r)); await DB.insert(seed); }
     await ensureCats();
+    await catsV2();
     for (const c of phasesOf(1)) if (c.data.key && / ready$/i.test(c.title)) { c.title = c.title.replace(/ ready$/i, ''); await DB.update(c.id, { title: c.title }); }
     for (const x of all()) { // Tampa house is now called Adelia
       const t = x.title.replace(/Tampa house/g, 'Adelia'); const n = x.data && typeof x.data.notes === 'string' ? x.data.notes.replace(/Tampa house/g, 'Adelia') : null;
