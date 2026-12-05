@@ -71,7 +71,7 @@ const RVSVG = `<svg width="72" height="34" viewBox="0 0 84 40" aria-hidden="true
 const S = {
   items: new Map(), user: null, member: false, ready: false,
   tab: ['home', 'tasks', 'money', 'rig'].includes(lsGet('rr-tab')) ? lsGet('rr-tab') : 'home', view: null,
-  who: 'All', hideDone: false, editMode: false, tseg: lsGet('rr-tseg') === 'shop' ? 'shop' : 'todo', shopFor: 'All',
+  who: 'All', hideDone: false, editMode: false, tseg: lsGet('rr-tseg') === 'shop' ? 'shop' : 'todo', shopFor: 'All', upWho: ['Tyler', 'Taylor'].includes(lsGet('rr-upwho')) ? lsGet('rr-upwho') : 'All',
   period: 'month', cat: 'All', seg: 'ledger',
 };
 function lsGet(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (_) { return null; } }
@@ -301,8 +301,8 @@ function board(screen, blocks) {
 }
 
 // row markup helpers
-function rowWrap(it, inner, { grip = false, cls = '' } = {}) {
-  return `<div class="rowwrap" data-id="${it.id}"><div class="acts"><button class="e" data-act="edit" data-id="${it.id}">Edit</button><button class="d" data-act="del" data-id="${it.id}">Delete</button></div><div class="row ${cls}" data-act="edit" data-id="${it.id}">${grip ? `<span class="grip" aria-label="Drag to reorder">${ic('grip', 18, 2)}</span>` : ''}${inner}</div></div>`;
+function rowWrap(it, inner, { grip = false, cls = '', acts = '' } = {}) {
+  return `<div class="rowwrap" data-id="${it.id}"><div class="acts">${acts || `<button class="e" data-act="edit" data-id="${it.id}">Edit</button><button class="d" data-act="del" data-id="${it.id}">Delete</button>`}</div><div class="row ${cls}" data-act="edit" data-id="${it.id}">${grip ? `<span class="grip" aria-label="Drag to reorder">${ic('grip', 18, 2)}</span>` : ''}${inner}</div></div>`;
 }
 const lateDot = (d, done) => d && d < TODAY && !done ? '<span class="late" title="Overdue"></span>' : '';
 const tiOnly = (t, extra = '') => `<div class="main one"><span class="ti">${extra}${esc(t)}</span></div>`;
@@ -386,13 +386,35 @@ async function namesV3() {
   st.data.namesV = 3; await DB.update(st.id, { data: st.data });
 }
 
+// Up next order: pinned, then overdue, then due within a week, then the tasks that move the readiness score most.
+function upNextTasks() {
+  const used = phasesOf(1).filter(c => catStat(c).n).length || 1; const out = [];
+  for (const c of phasesOf(1)) { const n = catStat(c).n || 1; for (const t of kids(c.id, 'task')) if (!t.done && !(t.data.snooze && t.data.snooze > TODAY)) out.push({ t, c, impact: 100 / (n * used) }); }
+  const grp = x => x.t.data.pinned ? 0 : (x.t.data.due && x.t.data.due < TODAY) ? 1 : (x.t.data.due && daysUntil(x.t.data.due) <= 7) ? 2 : 3;
+  out.sort((a, b) => grp(a) - grp(b) || (grp(a) === 0 ? a.t.data.pinned - b.t.data.pinned : 0) || (grp(a) === 3 ? b.impact - a.impact : 0) || ((a.t.data.due || '9999') < (b.t.data.due || '9999') ? -1 : (a.t.data.due || '9999') > (b.t.data.due || '9999') ? 1 : 0));
+  out.forEach(x => { x.t._cat = x.c; }); return out.map(x => x.t);
+}
+function upRow(t) {
+  const m = catMeta(t._cat || get(t.parent_id) || { data: {} });
+  const acts = `<button class="p" data-act="pin" data-id="${t.id}">${t.data.pinned ? 'Unpin' : 'Pin'}</button><button class="s" data-act="snooze" data-id="${t.id}">Snooze</button><button class="w" data-act="reassign" data-id="${t.id}">Who</button>`;
+  const due = t.data.due ? `<span class="meta ${t.data.due < TODAY ? 'bad' : ''}">${shortD(t.data.due)}</span>` : '';
+  return rowWrap(t, `${checkBtn(t)}<span class="cdot" style="background:${m.color}" title="${esc((t._cat || {}).title || '')}"></span>${tiOnly(t.title, (t.data.pinned ? `<span class="pinned">${ic('pin', 13, 2.2)}</span>` : '') + lateDot(t.data.due, t.done))}${due}<span class="who ${esc(t.data.who)}">${esc(t.data.who || 'Both')}</span>`, { acts });
+}
+function openChoice(title, sub, opts) {
+  const s = $('sheet'); s.hidden = false; SHEET = { choice: true };
+  s.innerHTML = `<div class="scrim" data-act="closesheet"><div class="sheet" role="dialog" aria-label="${esc(title)}"><div class="hd"><button type="button" class="link" data-act="closesheet">Cancel</button><h2>${esc(title)}</h2><span style="width:52px"></span></div>
+  <span class="muted small">${esc(sub)}</span>${opts.map(([label, act, id, v, on]) => `<button class="btn ${on ? 'acc' : ''}" data-act="${act}" data-id="${id}" data-v="${v}">${esc(label)}</button>`).join('')}</div></div>`;
+}
+
 function viewHome() {
   const s = SET(), R = readiness();
   const total = R.st.reduce((a, x) => a + x.n, 0), totalDone = R.st.reduce((a, x) => a + x.done, 0);
-  const open = phasesOf(1).flatMap(p => kids(p.id, 'task').filter(t => !t.done));
-  open.sort((a, b) => (a.data.due || '9999') < (b.data.due || '9999') ? -1 : 1);
-  const rem = byKind('reminder').filter(r => r.data.date && daysUntil(r.data.date) >= -7).sort((a, b) => a.data.date < b.data.date ? -1 : 1).slice(0, 3);
-  const upNext = open.slice(0, 5).map(t => rowWrap(t, `${checkBtn(t)}${tiOnly(t.title, lateDot(t.data.due, t.done))}<span class="who ${esc(t.data.who)}">${esc(t.data.who || 'Both')}</span>`)).join('');
+  const uw = S.upWho, mineOk = w => uw === 'All' || (w || 'Both') === uw || (w || 'Both') === 'Both';
+  const open = upNextTasks().filter(t => mineOk(t.data.who));
+  const rem = byKind('reminder').filter(r => r.data.date && daysUntil(r.data.date) >= -7 && mineOk(r.data.who)).sort((a, b) => a.data.date < b.data.date ? -1 : 1).slice(0, 3);
+  const upNext = open.slice(0, 6).map(upRow).join('');
+  const toBuy = byKind('shop').filter(x => !x.done); const buyEst = toBuy.reduce((t, x) => t + num(x.data.est) * (num(x.data.qty) || 1), 0);
+  const nudge = toBuy.length ? `<button class="nudge" data-act="goshop">${ic('box', 16)}<span>${toBuy.length} item${toBuy.length === 1 ? '' : 's'} to buy${buyEst ? ` · about ${money(buyEst)}` : ''}</span><span class="dim">Shopping list</span></button>` : '';
   const renos = byKind('reno');
   const air = byKind('asset').find(a => a.data.type === 'airbnb');
   const airNet = air ? sums(entries(air.id).filter(e => inPeriod(e, 'month'))).net : 0;
@@ -407,7 +429,9 @@ function viewHome() {
       <button class="link" data-act="settings" style="text-align:left">Target launch: <b style="color:var(--text)">${esc(s.launchLabel || 'Not set')}</b> <span class="dim">· flexible</span></button>
     </div>`, true],
     ['cats', secH('Categories', '<span class="small dim">in any order</span>') + `<div class="grid2">${R.st.map(catTile).join('') || '<div class="card empty">No categories yet.</div>'}</div>`],
-    ['upnext', secH('Up next', '<button class="link" data-act="tab" data-v="tasks">See all</button>') + `<div class="card flush list">${upNext || '<div class="empty">Nothing open. Nice work.</div>'}${rem.map(r => rowWrap(r, `<span class="bubble">${ic('bell', 16)}</span>${tiOnly(r.title)}<span class="meta">${shortD(r.data.date)}</span>`)).join('')}</div>`],
+    ['upnext', secH('Up next', '<button class="link" data-act="tab" data-v="tasks">See all</button>') + `<div class="chips mini">${[['Tyler', 'Tyler'], ['Taylor', 'Taylor'], ['All', 'Both of us']].map(([v, l]) => `<button class="chip ${uw === v ? 'on' : ''}" data-act="upwho" data-v="${v}">${l}</button>`).join('')}</div>
+      <div class="card flush list">${upNext || '<div class="empty">Nothing open. Nice work.</div>'}${rem.map(r => rowWrap(r, `<span class="bubble">${ic('bell', 16)}</span>${tiOnly(r.title)}<span class="meta">${shortD(r.data.date)}</span>`)).join('')}${nudge}</div>
+      ${open.length ? '<span class="small dim">Swipe a task left to pin, snooze or reassign it.</span>' : ''}`],
     ['glance', secH('At a glance') + `<div class="grid2">
         <button class="stat" data-act="settings"><span class="l">Truck lease ends</span><span class="v">${s.truckLeaseEnd ? fmtMY(s.truckLeaseEnd) : 'Set date'}</span><span class="l">${s.truckLeaseEnd ? daysUntil(s.truckLeaseEnd) + ' days' : ''}</span></button>
         <button class="stat" data-act="tab" data-v="money"><span class="l">Startup spent</span><span class="v">${kmoney(startup)}</span><span class="l">of ${kmoney(num(s.startupBudget))} budget</span></button>
@@ -659,6 +683,7 @@ const DONE_KINDS = { shop: ['Mark bought', 'Bought'], task: ['Mark done', 'Done'
 function openDetail(it) {
   const F = FORMS[it.kind]; if (!F) return openForm(it.kind, it);
   const rows = F.f.filter(f => f[0] !== 'title' && f[0] !== 'done' && !/^data\.notes?$/.test(f[0])).map(f => [f[1].replace(/ \(.*?\)$/, '').replace(/\?$/, ''), fmtVal(it, f)]).filter(x => x[1] !== '' && x[1] != null);
+  if (it.kind === 'task' && it.data.snooze && it.data.snooze > TODAY) rows.push(['Snoozed until', fmtD(it.data.snooze)]);
   if (it.kind === 'shop' && it.done) rows.push(['Paid', money(num(it.data.paid)) + (it.data.entry ? ' · in Financials' : '')]);
   if (it.kind === 'load') rows.push(['Per day', (num(it.data.watts) * num(it.data.hours) / 1000).toFixed(2) + ' kWh']);
   const notes = it.data.notes ?? it.data.note ?? '';
@@ -668,6 +693,7 @@ function openDetail(it) {
     <div class="hd"><button type="button" class="link" data-act="closesheet">Close</button><h2 style="font-size:15px;font-family:var(--sans);font-weight:600;color:var(--muted)">${esc(F.name)}</h2><button class="link" data-act="editform" data-id="${it.id}">Edit</button></div>
     <h3 class="dtitle ${it.done ? 'isdone' : ''}">${esc(it.title)}</h3>
     ${dn ? `<button class="btn ${it.done ? '' : 'acc'}" data-act="toggle" data-id="${it.id}">${it.done ? ic('check', 16, 3) + dn[1] + ' · tap to undo' : dn[0]}</button>` : ''}
+    ${it.kind === 'task' && !it.done ? `<button class="btn" data-act="pin" data-id="${it.id}">${ic('pin', 16, 2)}${it.data.pinned ? 'Unpin from Up next' : 'Pin to the top of Up next'}</button>` : ''}
     ${rows.length ? `<div class="card flush dl">${rows.map(([k, v]) => `<div class="dr"><span class="dk">${esc(k)}</span><span class="dv">${esc(v)}</span></div>`).join('')}</div>` : ''}
     <div class="fld"><label for="dnotes">Notes</label><textarea class="in" id="dnotes" data-notes="${it.id}" placeholder="Add details, links, phone numbers, quotes...">${esc(notes)}</textarea><span class="small dim" id="dsaved">Saves as you type.</span></div>
     <button class="btn danger" data-act="del" data-id="${it.id}">Delete</button>
@@ -799,6 +825,15 @@ document.addEventListener('click', e => {
     case 'tseg': S.tseg = d.v; lsSet('rr-tseg', d.v); S.editMode = false; render(); break;
     case 'shopfor': S.shopFor = d.v; render(); break;
     case 'boughtnoexp': finishBought(false); break;
+    case 'upwho': S.upWho = d.v; lsSet('rr-upwho', d.v); render(); break;
+    case 'goshop': S.tab = 'tasks'; S.tseg = 'shop'; S.view = null; lsSet('rr-tab', 'tasks'); lsSet('rr-tseg', 'shop'); render(); $('app').scrollTop = 0; break;
+    case 'pin': { closeSwipes(); const it = get(d.id); if (!it) break; if (it.data.pinned) { upd(it.id, { data: { pinned: 0 } }); toast('Unpinned'); }
+      else { const n = byKind('task').filter(x => x.data.pinned && !x.done).length; if (n >= 3) { toast('You can pin 3 at a time. Unpin one first.'); break; } upd(it.id, { data: { pinned: Date.now(), snooze: '' } }); toast('Pinned to the top of Up next'); }
+      if (SHEET && SHEET.detail === it.id) openDetail(get(it.id)); break; }
+    case 'snooze': { closeSwipes(); const it = get(d.id); if (it) openChoice('Snooze', `Hide "${it.title}" from Up next until...`, [['Tomorrow', 'snoozeset', it.id, 1], ['Next week', 'snoozeset', it.id, 7]]); break; }
+    case 'snoozeset': { const it = get(d.id); closeSheet(); if (!it) break; const prev = { snooze: it.data.snooze || '', pinned: it.data.pinned || 0 }; const until = addDays(+d.v); upd(it.id, { data: { snooze: until, pinned: 0 } }); toast(`Snoozed until ${shortD(until)}`, () => upd(it.id, { data: prev })); break; }
+    case 'reassign': { closeSwipes(); const it = get(d.id); if (it) openChoice('Who is doing this?', it.title, WHO.map(w => [w, 'whoset', it.id, w, (it.data.who || 'Both') === w])); break; }
+    case 'whoset': { const it = get(d.id); closeSheet(); if (!it) break; upd(it.id, { data: { who: d.v } }); toast(`Now on ${d.v === 'Both' ? 'both of you' : d.v}`); break; }
     case 'openall': lsSet('rr-collapsed', []); render(); break;
     case 'closeall': lsSet('rr-collapsed', phasesOf(1).map(p => p.id)); render(); break;
     case 'gocat': { lsSet('rr-collapsed', (lsGet('rr-collapsed') || []).filter(x => x !== d.id)); S.tab = 'tasks'; S.view = null; lsSet('rr-tab', 'tasks'); closeSwipes(); render(); const el = document.querySelector(`.phase[data-id="${d.id}"]`); if (el) el.scrollIntoView({ block: 'start' }); break; }
@@ -869,22 +904,23 @@ document.addEventListener('input', e => {
 
 // ---------- swipe rows ----------
 let sw = null, justSwiped = false;
+const actW = w => (w.querySelector('.acts') || {}).offsetWidth || 152;
 function closeSwipes(except) { document.querySelectorAll('.rowwrap.open').forEach(w => { if (w !== except) { w.classList.remove('open'); w.querySelector('.row').style.transform = ''; } }); }
 document.addEventListener('touchstart', e => {
   const row = e.target.closest('.rowwrap > .row'); if (!row || e.target.closest('.grip')) { if (!e.target.closest('.acts')) closeSwipes(); return; }
   const w = row.parentElement; closeSwipes(w);
-  sw = { row, w, x: e.touches[0].clientX, y: e.touches[0].clientY, dx: 0, base: w.classList.contains('open') ? -152 : 0, lock: null };
+  sw = { row, w, x: e.touches[0].clientX, y: e.touches[0].clientY, dx: 0, base: w.classList.contains('open') ? -actW(w) : 0, lock: null };
 }, { passive: true });
 document.addEventListener('touchmove', e => {
   if (!sw) return; const t = e.touches[0]; const dx = t.clientX - sw.x, dy = t.clientY - sw.y;
   if (sw.lock == null && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) sw.lock = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
   if (sw.lock !== 'x') return;
-  sw.dx = dx; sw.w.classList.add('swiping'); const x = Math.max(-170, Math.min(0, sw.base + dx)); sw.row.style.transition = 'none'; sw.row.style.transform = `translateX(${x}px)`;
+  sw.dx = dx; sw.w.classList.add('swiping'); const x = Math.max(-actW(sw.w) - 18, Math.min(0, sw.base + dx)); sw.row.style.transition = 'none'; sw.row.style.transform = `translateX(${x}px)`;
 }, { passive: true });
 document.addEventListener('touchend', () => {
   if (!sw) return; const { row, w, dx, base, lock } = sw; sw = null; row.style.transition = ''; setTimeout(() => w.classList.remove('swiping'), 220);
   if (lock !== 'x') return;
-  const open = base + dx < -60; w.classList.toggle('open', open); row.style.transform = open ? 'translateX(-152px)' : '';
+  const open = base + dx < -60; w.classList.toggle('open', open); row.style.transform = open ? `translateX(-${actW(w)}px)` : '';
   justSwiped = true; setTimeout(() => justSwiped = false, 350);
 });
 
