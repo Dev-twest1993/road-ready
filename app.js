@@ -176,7 +176,7 @@ function seedRows() {
   const R = [];
   const mk = (kind, title, data = {}, parent = null, done = false) => { const r = { id: uid(), env: ENV, kind, parent_id: parent, position: R.filter(x => x.parent_id === parent && x.kind === kind).length + 1, title, done, data }; R.push(r); return r.id; };
   const d = n => addDays(n);
-  mk('meta', 'settings', { launchLabel: 'Late spring 2027', launchDate: '2027-05-15', truckLeaseEnd: '2027-03-31', startupBudget: 15000, truckPayload: 3600, pinWeight: 2600, cargo: 800, sunHours: 4.5 });
+  mk('meta', 'settings', { launchLabel: 'Late spring 2027', launchDate: '2027-05-15', truckLeaseEnd: '2027-03-31', truckPayload: 3600, pinWeight: 2600, cargo: 800, sunHours: 4.5 });
 
   const tasks = (phase, list) => list.forEach(([t, who, due, done, notes]) => mk('task', t, { who, due: due == null ? '' : (typeof due === 'number' ? d(due) : due), notes: notes || '' }, phase, !!done));
   const cat = {}; CATS.forEach(([key, title]) => { cat[key] = mk('phase', title, { timeline: 1, key }); });
@@ -415,10 +415,6 @@ function viewHome() {
   const upNext = open.slice(0, 6).map(upRow).join('');
   const toBuy = byKind('shop').filter(x => !x.done); const buyEst = toBuy.reduce((t, x) => t + num(x.data.est) * (num(x.data.qty) || 1), 0);
   const nudge = toBuy.length ? `<button class="nudge" data-act="goshop">${ic('box', 16)}<span>${toBuy.length} item${toBuy.length === 1 ? '' : 's'} to buy${buyEst ? ` · about ${money(buyEst)}` : ''}</span><span class="dim">Shopping list</span></button>` : '';
-  const renos = byKind('reno');
-  const air = byKind('asset').find(a => a.data.type === 'airbnb');
-  const airNet = air ? sums(entries(air.id).filter(e => inPeriod(e, 'month'))).net : 0;
-  const startup = startupSpent();
   return `
   <div class="top"><div class="t"><span class="eyebrow">Prep in Florida</span><h1>Road to Launch</h1></div>
     <button class="btn icon" data-act="settings" aria-label="Settings">${ic('gear')}</button></div>
@@ -432,19 +428,43 @@ function viewHome() {
     ['upnext', secH('Up next', '<button class="link" data-act="tab" data-v="tasks">See all</button>') + `<div class="chips mini">${[['Tyler', 'Tyler'], ['Taylor', 'Taylor'], ['All', 'Both of us']].map(([v, l]) => `<button class="chip ${uw === v ? 'on' : ''}" data-act="upwho" data-v="${v}">${l}</button>`).join('')}</div>
       <div class="card flush list">${upNext || '<div class="empty">Nothing open. Nice work.</div>'}${rem.map(r => rowWrap(r, `<span class="bubble">${ic('bell', 16)}</span>${tiOnly(r.title)}<span class="meta">${shortD(r.data.date)}</span>`)).join('')}${nudge}</div>
       ${open.length ? '<span class="small dim">Swipe a task left to pin, snooze or reassign it.</span>' : ''}`],
-    ['glance', secH('At a glance') + `<div class="grid2">
-        <button class="stat" data-act="settings"><span class="l">Truck lease ends</span><span class="v">${s.truckLeaseEnd ? fmtMY(s.truckLeaseEnd) : 'Set date'}</span><span class="l">${s.truckLeaseEnd ? daysUntil(s.truckLeaseEnd) + ' days' : ''}</span></button>
-        <button class="stat" data-act="tab" data-v="money"><span class="l">Startup spent</span><span class="v">${kmoney(startup)}</span><span class="l">of ${kmoney(num(s.startupBudget))} budget</span></button>
-        <button class="stat" data-act="tab" data-v="rig"><span class="l">Reno projects</span><span class="v">${renos.filter(r => r.done).length} / ${renos.length}</span><span class="l">done</span></button>
-        <button class="stat" ${air ? `data-act="asset" data-id="${air.id}"` : ''}><span class="l">Airbnb this month</span><span class="v ${airNet >= 0 ? 'ok' : 'bad'}">${airNet >= 0 ? '+' : ''}${money(airNet)}</span><span class="l">profit</span></button>
-      </div>`],
+    ['glance', secH('At a glance', '<button class="link" data-act="glancepick">Choose</button>') + `<div class="grid2 glancegrid" data-glance="1">${glanceKeys().map(k => GLANCE[k] ? `<div class="gwrap" data-g="${k}">${GLANCE[k][1]()}</div>` : '').join('') || '<div class="card empty">Tap Choose to pick some numbers.</div>'}</div>
+      <span class="small dim">Press and hold a tile to move it.</span>`],
   ])}`;
 }
 
-function startupSpent() {
-  let t = 0;
-  for (const a of byKind('asset')) for (const e of entries(a.id)) if (e.data.type !== 'income' && ((a.data.group === 'move') || /setup/i.test(e.data.category || ''))) t += num(e.data.amount);
-  return t;
+// At a glance tiles. Each can be turned on or off (Choose) and reordered by press-and-hold; kept per device.
+const monthOut = list => list.reduce((t, a) => t + sums(entries(a.id).filter(e => inPeriod(e, 'month'))).out, 0);
+const monthNet = a => a ? sums(entries(a.id).filter(e => inPeriod(e, 'month'))).net : 0;
+const signed = n => `${n >= 0 ? '+' : '−'}${money(Math.abs(n))}`;
+function nextDue() {
+  const t = byKind('task').filter(x => !x.done && x.data.due && x.data.due >= TODAY).map(x => [x.data.due, x.title, x]);
+  const r = byKind('reminder').filter(x => x.data.date && x.data.date >= TODAY).map(x => [x.data.date, x.title, x]);
+  return [...t, ...r].sort((a, b) => a[0] < b[0] ? -1 : 1)[0];
+}
+const GLANCE = {
+  spent: ['Spent this month', () => { const pl = shopPlaces(); const out = monthOut(pl); const inc = pl.reduce((t, a) => t + sums(entries(a.id).filter(e => inPeriod(e, 'month'))).inc, 0);
+    return `<button class="stat" data-act="tab" data-v="money"><span class="l">Spent this month</span><span class="v">${money(out)}</span><span class="l">In ${money(inc)} · all 5 places</span></button>`; }],
+  rentals: ['Rental cash flow', () => { const rs = byKind('asset').filter(a => a.data.type === 'rental'); const net = rs.reduce((t, a) => t + monthNet(a), 0);
+    return `<button class="stat" data-act="tab" data-v="money"><span class="l">Rental cash flow</span><span class="v ${net >= 0 ? 'ok' : 'bad'}">${signed(net)}</span><span class="l">${rs.map(a => `${esc(a.title)} ${signed(monthNet(a))}`).join(' · ') || 'Add a rental'}</span></button>`; }],
+  lease: ['Truck lease countdown', () => { const s = SET();
+    return `<button class="stat" data-act="settings"><span class="l">Truck lease ends</span><span class="v">${s.truckLeaseEnd ? daysUntil(s.truckLeaseEnd) + ' days' : 'Set date'}</span><span class="l">${s.truckLeaseEnd ? fmtD(s.truckLeaseEnd) : ''}</span></button>`; }],
+  nextdue: ['Next due date', () => { const n = nextDue(); if (!n) return '<div class="stat"><span class="l">Next due</span><span class="v">Nothing</span><span class="l">No dates coming up</span></div>';
+    const dd = daysUntil(n[0]); return `<button class="stat" data-act="edit" data-id="${n[2].id}"><span class="l">Next due · ${dd === 0 ? 'today' : dd === 1 ? 'tomorrow' : 'in ' + dd + ' days'}</span><span class="v sm2">${esc(n[1])}</span><span class="l">${fmtD(n[0])}</span></button>`; }],
+  launch: ['Launch countdown', () => { const s = SET();
+    return `<button class="stat" data-act="settings"><span class="l">Target launch</span><span class="v">${s.launchDate ? daysUntil(s.launchDate) + ' days' : 'Set date'}</span><span class="l">${esc(s.launchLabel || '')}</span></button>`; }],
+  airbnb: ['Airbnb this month', () => { const air = byKind('asset').find(a => a.data.type === 'airbnb'); const net = monthNet(air);
+    return `<button class="stat" ${air ? `data-act="asset" data-id="${air.id}"` : ''}><span class="l">Airbnb this month</span><span class="v ${net >= 0 ? 'ok' : 'bad'}">${signed(net)}</span><span class="l">profit</span></button>`; }],
+  reno: ['RV reno projects', () => { const r = byKind('reno');
+    return `<button class="stat" data-act="tab" data-v="rig"><span class="l">RV reno projects</span><span class="v">${r.filter(x => x.done).length} / ${r.length}</span><span class="l">done</span></button>`; }],
+};
+const GLANCE_DEFAULT = ['spent', 'rentals', 'lease', 'nextdue'];
+function glanceKeys() { const k = lsGet('rr-glance'); return Array.isArray(k) ? k.filter(x => GLANCE[x]) : GLANCE_DEFAULT; }
+function openGlancePick() {
+  const on = glanceKeys(); const s = $('sheet'); s.hidden = false; SHEET = { glance: true };
+  s.innerHTML = `<div class="scrim" data-act="closesheet"><div class="sheet" role="dialog" aria-label="Choose tiles"><div class="hd"><span style="width:52px"></span><h2>At a glance</h2><button type="button" class="link" data-act="closesheet">Done</button></div>
+  <span class="muted small">Pick the numbers you want on Home. Press and hold a tile on Home to move it.</span>
+  <div class="card flush">${Object.entries(GLANCE).map(([k, [l]]) => `<button class="gpick" data-act="glancetoggle" data-v="${k}"><span>${esc(l)}</span><span class="check ${on.includes(k) ? 'on' : ''}">${on.includes(k) ? ic('check', 16, 3) : ''}</span></button>`).join('')}</div></div></div>`;
 }
 
 function rigNote(c) {
@@ -627,8 +647,6 @@ function viewSettings() {
     <b>Dates</b>
     ${f('launchLabel', 'Target launch (what Home shows)')}
     <div class="row2">${f('launchDate', 'Launch date', 'date')}${f('truckLeaseEnd', 'Truck lease ends', 'date')}</div>
-    <b style="margin-top:6px">Financials</b>
-    ${f('startupBudget', 'Startup budget ($)', 'number')}
     <b style="margin-top:6px">Rig</b>
     <div class="row2">${f('truckPayload', 'Truck payload (lb)', 'number')}${f('pinWeight', 'Pin weight (lb)', 'number')}</div>
     <div class="row2">${f('cargo', 'Family, dogs, gear (lb)', 'number')}${f('sunHours', 'Sun hours per day', 'number')}</div>
@@ -834,6 +852,8 @@ document.addEventListener('click', e => {
     case 'snoozeset': { const it = get(d.id); closeSheet(); if (!it) break; const prev = { snooze: it.data.snooze || '', pinned: it.data.pinned || 0 }; const until = addDays(+d.v); upd(it.id, { data: { snooze: until, pinned: 0 } }); toast(`Snoozed until ${shortD(until)}`, () => upd(it.id, { data: prev })); break; }
     case 'reassign': { closeSwipes(); const it = get(d.id); if (it) openChoice('Who is doing this?', it.title, WHO.map(w => [w, 'whoset', it.id, w, (it.data.who || 'Both') === w])); break; }
     case 'whoset': { const it = get(d.id); closeSheet(); if (!it) break; upd(it.id, { data: { who: d.v } }); toast(`Now on ${d.v === 'Both' ? 'both of you' : d.v}`); break; }
+    case 'glancepick': openGlancePick(); break;
+    case 'glancetoggle': { const k = glanceKeys(); const i = k.indexOf(d.v); if (i >= 0) k.splice(i, 1); else k.push(d.v); lsSet('rr-glance', k); render(); openGlancePick(); break; }
     case 'openall': lsSet('rr-collapsed', []); render(); break;
     case 'closeall': lsSet('rr-collapsed', phasesOf(1).map(p => p.id)); render(); break;
     case 'gocat': { lsSet('rr-collapsed', (lsGet('rr-collapsed') || []).filter(x => x !== d.id)); S.tab = 'tasks'; S.view = null; lsSet('rr-tab', 'tasks'); closeSwipes(); render(); const el = document.querySelector(`.phase[data-id="${d.id}"]`); if (el) el.scrollIntoView({ block: 'start' }); break; }
@@ -961,6 +981,10 @@ let sortables = [];
 function wireSortables() {
   sortables.forEach(s => s.destroy()); sortables = [];
   if (!window.Sortable) return;
+  document.querySelectorAll('[data-glance]').forEach(el => sortables.push(new Sortable(el, {
+    animation: 160, draggable: '.gwrap', delay: 250, delayOnTouchOnly: true, ghostClass: 'ghost',
+    onEnd: () => { lsSet('rr-glance', [...el.children].map(c => c.dataset.g).filter(Boolean)); setTimeout(render, 0); },
+  })));
   document.querySelectorAll('[data-sort]').forEach(el => {
     const kind = el.dataset.sort; const isPhase = kind === 'phase'; const isTile = kind === 'asset' || kind === 'trip';
         sortables.push(new Sortable(el, {
@@ -1007,7 +1031,7 @@ async function loadAll() {
       const rows = shopSeed(type => (byKind('asset').find(a => a.data.type === type) || {}).id).map(([title, data], i) => ({ id: uid(), env: ENV, kind: 'shop', parent_id: null, position: i + 1, title, done: false, data }));
       rows.forEach(r => S.items.set(r.id, r)); await DB.insert(rows); const st = settings(); st.data.shopSeeded = true; await DB.update(st.id, { data: st.data });
     }
-    if (!settings().id) { const r = { id: uid(), env: ENV, kind: 'meta', parent_id: null, position: 1, title: 'settings', done: false, data: { launchLabel: 'Flexible', startupBudget: 15000, sunHours: 4.5, mpg: 10, fuelPrice: 3.6 } }; S.items.set(r.id, r); DB.insert([r]); }
+    if (!settings().id) { const r = { id: uid(), env: ENV, kind: 'meta', parent_id: null, position: 1, title: 'settings', done: false, data: { launchLabel: 'Flexible', sunHours: 4.5, mpg: 10, fuelPrice: 3.6 } }; S.items.set(r.id, r); DB.insert([r]); }
   } catch (err) { toast('Could not load: ' + (err.message || err)); }
   S.ready = true; render(); subscribe();
 }
