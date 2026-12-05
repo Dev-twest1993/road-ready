@@ -168,7 +168,7 @@ function shopSeed(place) {
     ['Smoke detector batteries', { for: adelia, qty: 6, est: 3 }], ['Vinyl plank flooring', { for: place('rv'), qty: 6, est: 45, notes: 'Boxes. Measure the slide first.' }], ['Collapsible desk chairs', { for: place('rv'), qty: 2, est: 120 }],
     ['Sewer hose and macerator kit', { for: place('rv'), qty: 1, est: 230 }], ['Hitch pin and lock', { for: place('truck'), qty: 1, est: 40 }]].filter(x => x[1].for);
 }
-const placeName = a => !a ? 'No place' : ({ airbnb: 'Airbnb home', rv: 'RV', truck: 'Truck' }[a.data.type] || a.title.split(' · ')[0]);
+const placeName = a => !a ? 'No place' : a.title;
 const shopPlaces = () => byKind('asset').filter(a => a.data.group === 'property' || a.data.type === 'rv' || a.data.type === 'truck');
 
 // ---------- seed data for testing ----------
@@ -210,7 +210,7 @@ function seedRows() {
   tasks(cat.airbnb, [
     ['Talk to a CPA about losing homestead', 'Both', -12, 1],
     ['Open a business checking account for the Airbnb', 'Taylor', -6, 1],
-    ['Enter value, mortgage and rent for the Airbnb home', 'Tyler', -2, 0, 'Money tab: Airbnb · Home'],
+    ['Enter value, mortgage and rent for the Airbnb home', 'Tyler', -2, 0, 'Financials: Airbnb'],
     ['Register for Pinellas tourist development tax', 'Taylor', 11],
     ['Register with Florida DOR for sales tax', 'Taylor', 14],
     ['Short-term rental insurance quotes', 'Tyler', 24],
@@ -218,12 +218,12 @@ function seedRows() {
   ]);
   tasks(cat.rv, [['Mail forwarding and domicile paperwork', 'Taylor', 135]]);
   tasks(cat.adelia, [
-    ['Enter value, mortgage and rent for Adelia', 'Tyler', 5, 0, 'Money tab: Adelia'],
+    ['Enter value, mortgage and rent for Adelia', 'Tyler', 5, 0, 'Financials: Adelia'],
     ['Decide on the lease renewal (ends Jul 2027)', 'Both', 150],
     ['Line up a handyman for repairs while we travel', 'Tyler', 90],
   ]);
   tasks(cat.jaywood, [
-    ['Enter value, mortgage and rent for Jaywood', 'Tyler', 5, 0, 'Money tab: Jaywood'],
+    ['Enter value, mortgage and rent for Jaywood', 'Tyler', 5, 0, 'Financials: Jaywood'],
     ['Decide on the lease renewal (ends Mar 2027)', 'Both', 60],
     ['Set up online rent payments', 'Taylor', 30],
   ]);
@@ -231,7 +231,7 @@ function seedRows() {
   // money
   const F = o => Object.entries(o).map(([k, v]) => ({ k, v }));
   const ent = (a, list) => list.forEach(([t, type, amount, day, category, note]) => mk('entry', t, { type, amount, date: typeof day === 'number' ? d(day) : day, category, notes: note || '' }, a));
-  let a = mk('asset', 'Airbnb · Home, Seminole', { group: 'property', type: 'airbnb', subtitle: 'Short-term rental', fields: F({ 'Estimated value': '', 'Mortgage balance': '', 'Nightly rate': '$189', 'Cleaner': 'TBD', 'Pool service': 'TBD', 'LLC': 'Not formed yet' }) });
+  let a = mk('asset', 'Airbnb', { group: 'property', type: 'airbnb', subtitle: 'Home, Seminole · short-term rental', fields: F({ 'Estimated value': '', 'Mortgage balance': '', 'Nightly rate': '$189', 'Cleaner': 'TBD', 'Pool service': 'TBD', 'LLC': 'Not formed yet' }) });
   const m0 = TODAY.slice(0, 8);
   ent(a, [
     ['Payout: 4-night stay', 'income', 1120, m0 + '03', 'Income', 'Taxes collected by Airbnb'],
@@ -249,13 +249,13 @@ function seedRows() {
     ['Duke Energy', 'expense', 238, m0 + '02', 'Utilities'],
     ['Guest supplies', 'expense', 210, -20, 'Supplies'],
   ]);
-  a = mk('asset', 'Adelia', { group: 'property', type: 'rental', subtitle: 'Long-term rental, Tampa', fields: F({ 'Estimated value': '', 'Mortgage balance': '', 'Monthly payment': '', 'Monthly rent': '$2,100', 'Lease ends': 'Jul 2027', 'Tenant': 'Sample tenant' }) });
+  a = mk('asset', 'Adelia', { group: 'property', type: 'rental', subtitle: 'Tampa · long-term rental', fields: F({ 'Estimated value': '', 'Mortgage balance': '', 'Monthly payment': '', 'Monthly rent': '$2,100', 'Lease ends': 'Jul 2027', 'Tenant': 'Sample tenant' }) });
   ent(a, [['Rent', 'income', 2100, m0 + '01', 'Rent'], ['Rent', 'income', 2100, -32, 'Rent'], ['Mortgage', 'expense', 1600, m0 + '01', 'Mortgage'], ['Mortgage', 'expense', 1600, -32, 'Mortgage'], ['Water heater repair', 'expense', 180, -18, 'Repairs']]);
-  a = mk('asset', 'Jaywood · Seminole', { group: 'property', type: 'rental', subtitle: 'Long-term rental', fields: F({ 'Estimated value': '', 'Mortgage balance': '', 'Monthly payment': '', 'Monthly rent': '$1,850', 'Lease ends': 'Mar 2027', 'Tenant': 'Sample tenant' }) });
+  a = mk('asset', 'Jaywood', { group: 'property', type: 'rental', subtitle: 'Seminole · long-term rental', fields: F({ 'Estimated value': '', 'Mortgage balance': '', 'Monthly payment': '', 'Monthly rent': '$1,850', 'Lease ends': 'Mar 2027', 'Tenant': 'Sample tenant' }) });
   ent(a, [['Rent', 'income', 1850, m0 + '01', 'Rent'], ['Rent', 'income', 1850, -32, 'Rent'], ['Mortgage', 'expense', 1350, m0 + '01', 'Mortgage'], ['Mortgage', 'expense', 1350, -32, 'Mortgage'], ['Lawn care', 'expense', 60, -6, 'Upkeep']]);
-  a = mk('asset', '5th wheel', { group: 'move', type: 'rv', subtitle: 'Price and renovation', fields: F({ 'Price paid': '', 'Target price': '$8k to $20k', 'Year and model': '', 'Pin weight': '2,600 lb' }) });
+  a = mk('asset', 'RV', { group: 'move', type: 'rv', subtitle: '5th wheel price and renovation', fields: F({ 'Price paid': '', 'Target price': '$8k to $20k', 'Year and model': '', 'Pin weight': '2,600 lb' }) });
   ent(a, [['Roof sealant and supplies', 'expense', 410, -8, 'Renovation'], ['Plywood for the soft floor', 'expense', 180, -3, 'Renovation'], ['LED light swap', 'expense', 110, -25, 'Renovation']]);
-  a = mk('asset', 'New truck', { group: 'move', type: 'truck', subtitle: 'Replaces the leased Dodge', fields: F({ 'Budget': '$40,000', 'Lease ends': 'Mar 2027', 'Payload': '3,600 lb', 'Towing capacity': '' }) });
+  a = mk('asset', 'Truck', { group: 'move', type: 'truck', subtitle: 'Replaces the leased Dodge', fields: F({ 'Budget': '$40,000', 'Lease ends': 'Mar 2027', 'Payload': '3,600 lb', 'Towing capacity': '' }) });
   ent(a, [['5th wheel hitch (used)', 'expense', 650, -14, 'Hitch']]);
   a = mk('asset', 'Sea Pro boat', { group: 'other', type: 'boat', subtitle: 'Keep if we can', fields: F({ 'Estimated value': '$25k to $28k', 'Plan': 'Keep if possible, sell if needed' }) });
   ent(a, [['Detailing and wax', 'expense', 220, -21, 'Upkeep']]);
@@ -377,6 +377,15 @@ async function catsV2() {
   st.data.catsV = 2; await DB.update(st.id, { data: st.data });
 }
 
+// One-time: Financials ledgers get the same short names the shopping list and task categories use.
+async function namesV3() {
+  const st = settings(); if (!st.id || st.data.namesV >= 3) return;
+  const MAP = { 'Airbnb · Home, Seminole': ['Airbnb', 'Home, Seminole · short-term rental'], 'Jaywood · Seminole': ['Jaywood', 'Seminole · long-term rental'], '5th wheel': ['RV', '5th wheel price and renovation'], 'New truck': ['Truck', null], 'Adelia': ['Adelia', 'Tampa · long-term rental'] };
+  for (const a of byKind('asset')) { const m = MAP[a.title]; if (!m) continue; if (a.title === 'Adelia' && a.data.subtitle !== 'Long-term rental, Tampa') continue; a.title = m[0]; if (m[1]) a.data.subtitle = m[1]; await DB.update(a.id, { title: a.title, data: a.data }); }
+  for (const x of all()) if (x.data && typeof x.data.notes === 'string' && /Money tab/.test(x.data.notes)) { x.data.notes = x.data.notes.replace(/Money tab: Airbnb · Home/g, 'Financials: Airbnb').replace(/Money tab/g, 'Financials'); await DB.update(x.id, { data: x.data }); }
+  st.data.namesV = 3; await DB.update(st.id, { data: st.data });
+}
+
 function viewHome() {
   const s = SET(), R = readiness();
   const total = R.st.reduce((a, x) => a + x.n, 0), totalDone = R.st.reduce((a, x) => a + x.done, 0);
@@ -433,7 +442,7 @@ function viewShop() {
   <div class="grid2"><div class="stat"><span class="l">Still to buy</span><span class="v">${money(est)}</span><span class="l">${open.length} item${open.length === 1 ? '' : 's'}, estimated</span></div><div class="stat"><span class="l">Bought</span><span class="v">${money(paid)}</span><span class="l">added to Money</span></div></div>
   <div class="card flush"><div class="list" data-sort="shop">${open.map(row).join('') || '<div class="empty">Nothing on the list.</div>'}</div>${addRow('Add to the list', 'new', `data-kind="shop"`)}</div>
   ${got.length ? secH('Bought', '<span class="small dim">uncheck to undo the expense</span>') + `<div class="card flush"><div class="list" data-sort="shop">${got.map(row).join('')}</div></div>` : ''}
-  <span class="small dim">Check an item off when you buy it. You'll enter what it really cost and it goes into that place's expenses on the Money tab.</span>`;
+  <span class="small dim">Check an item off when you buy it. You'll enter what it really cost and it goes into that place's ledger on the Financials tab.</span>`;
 }
 function openBought(it) {
   const a = get(it.data.for); const guess = num(it.data.est) * (num(it.data.qty) || 1);
@@ -511,7 +520,7 @@ function viewMoney() {
   const ps = sums(prop); const move = sums(assetsIn('move').flatMap(a => entries(a.id)));
   const group = (g, label) => [g, secH(label) + `<div class="list assets" data-sort="asset" data-group="${g}" style="gap:10px">${assetsIn(g).map(assetTile).join('') || '<div class="card empty">Nothing here yet. Drag a tile here or add an asset.</div>'}</div>`];
   return `
-  <div class="top"><div class="t"><span class="eyebrow">${MON[new Date().getMonth()]} ${new Date().getFullYear()}</span><h1>Money</h1></div>
+  <div class="top"><div class="t"><span class="eyebrow">${MON[new Date().getMonth()]} ${new Date().getFullYear()}</span><h1>Financials</h1></div>
     <button class="btn acc" data-act="new" data-kind="entry">${ic('plus', 16, 2.2)}Expense</button></div>
   ${board('money', [
     ['totals', secH('This month') + `<div class="grid3">
@@ -532,7 +541,7 @@ function viewAsset() {
   const allCats = [...new Set(es.map(e => e.data.type === 'income' ? 'Income' : (e.data.category || 'Other')))];
   const list = inP.filter(e => S.cat === 'All' || (e.data.type === 'income' ? 'Income' : (e.data.category || 'Other')) === S.cat).sort((x, y) => (y.data.date || '') < (x.data.date || '') ? -1 : 1);
   const seg = S.seg;
-  const head = `<div class="top" style="align-items:center"><button class="btn icon" data-act="back" aria-label="Back to Money">${ic('back')}</button><div class="t"><span class="eyebrow">${esc(a.data.subtitle || '')}</span><h1 style="font-size:24px">${esc(a.title)}</h1></div></div>
+  const head = `<div class="top" style="align-items:center"><button class="btn icon" data-act="back" aria-label="Back to Financials">${ic('back')}</button><div class="t"><span class="eyebrow">${esc(a.data.subtitle || '')}</span><h1 style="font-size:24px">${esc(a.title)}</h1></div></div>
   <div class="seg"><button class="${seg === 'ledger' ? 'on' : ''}" data-act="seg" data-v="ledger">Ledger</button><button class="${seg === 'details' ? 'on' : ''}" data-act="seg" data-v="details">Details</button></div>`;
   if (seg === 'details') {
     const fs = a.data.fields || [];
@@ -594,7 +603,7 @@ function viewSettings() {
     <b>Dates</b>
     ${f('launchLabel', 'Target launch (what Home shows)')}
     <div class="row2">${f('launchDate', 'Launch date', 'date')}${f('truckLeaseEnd', 'Truck lease ends', 'date')}</div>
-    <b style="margin-top:6px">Money</b>
+    <b style="margin-top:6px">Financials</b>
     ${f('startupBudget', 'Startup budget ($)', 'number')}
     <b style="margin-top:6px">Rig</b>
     <div class="row2">${f('truckPayload', 'Truck payload (lb)', 'number')}${f('pinWeight', 'Pin weight (lb)', 'number')}</div>
@@ -650,7 +659,7 @@ const DONE_KINDS = { shop: ['Mark bought', 'Bought'], task: ['Mark done', 'Done'
 function openDetail(it) {
   const F = FORMS[it.kind]; if (!F) return openForm(it.kind, it);
   const rows = F.f.filter(f => f[0] !== 'title' && f[0] !== 'done' && !/^data\.notes?$/.test(f[0])).map(f => [f[1].replace(/ \(.*?\)$/, '').replace(/\?$/, ''), fmtVal(it, f)]).filter(x => x[1] !== '' && x[1] != null);
-  if (it.kind === 'shop' && it.done) rows.push(['Paid', money(num(it.data.paid)) + (it.data.entry ? ' · in Money' : '')]);
+  if (it.kind === 'shop' && it.done) rows.push(['Paid', money(num(it.data.paid)) + (it.data.entry ? ' · in Financials' : '')]);
   if (it.kind === 'load') rows.push(['Per day', (num(it.data.watts) * num(it.data.hours) / 1000).toFixed(2) + ' kWh']);
   const notes = it.data.notes ?? it.data.note ?? '';
   const dn = DONE_KINDS[it.kind];
@@ -957,6 +966,7 @@ async function loadAll() {
       const t = x.title.replace(/Tampa house/g, 'Adelia'); const n = x.data && typeof x.data.notes === 'string' ? x.data.notes.replace(/Tampa house/g, 'Adelia') : null;
       if (t !== x.title || (n != null && n !== x.data.notes)) { const p = { title: t }; if (x.kind === 'asset' && x.data.subtitle === 'Long-term rental') x.data.subtitle = 'Long-term rental, Tampa'; if (n != null) x.data.notes = n; p.data = x.data; x.title = t; await DB.update(x.id, p); }
     }
+    await namesV3();
     if (ENV === 'test' && !byKind('shop').length && settings().id && !SET().shopSeeded) {
       const rows = shopSeed(type => (byKind('asset').find(a => a.data.type === type) || {}).id).map(([title, data], i) => ({ id: uid(), env: ENV, kind: 'shop', parent_id: null, position: i + 1, title, done: false, data }));
       rows.forEach(r => S.items.set(r.id, r)); await DB.insert(rows); const st = settings(); st.data.shopSeeded = true; await DB.update(st.id, { data: st.data });
@@ -989,7 +999,7 @@ function applyTheme(t) { t = THEMES.some(x => x[0] === t) ? t : 'midnight'; if (
 if (lsGet('rr-theme-v') !== 2) { lsSet('rr-theme', 'midnight'); lsSet('rr-theme-v', 2); }
 applyTheme(new URLSearchParams(location.search).get('theme') || lsGet('rr-theme') || 'midnight');
 fitTop(); addEventListener('resize', fitTop);
-$('tabs').innerHTML = [['home', 'Home'], ['tasks', 'Tasks'], ['money', 'Money'], ['rig', 'Rig']].map(([k, l]) => `<button data-act="tab" data-tab="${k}" data-v="${k}">${ic(k === 'home' ? 'home' : k, 22)}${l}</button>`).join('');
+$('tabs').innerHTML = [['home', 'Home'], ['tasks', 'Tasks'], ['money', 'Financials'], ['rig', 'Rig']].map(([k, l]) => `<button data-act="tab" data-tab="${k}" data-v="${k}">${ic(k === 'home' ? 'home' : k, 22)}${l}</button>`).join('');
 $('fab').innerHTML = ic('plus', 26, 2.4); $('fab').onclick = openPicker;
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
 (async () => {
